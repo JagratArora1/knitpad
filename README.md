@@ -88,6 +88,8 @@ docs/              PLAN, ARCHITECTURE, DECISIONS, STATUS
 
 ## Prerequisites
 
+Setting up a new computer? [docs/SETUP.md](docs/SETUP.md) lists every tool, login and secret to set up again, and what already lives on GitHub and Vercel.
+
 - Node.js **24.22.1** (see `.nvmrc`) with npm (the lockfile was created with npm 12.2.1)
 - For end-to-end tests: Playwright's Chromium (`npx playwright install chromium`)
 - Docker is **not** needed for development; only to build the deploy image in M8

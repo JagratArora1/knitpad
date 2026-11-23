@@ -65,6 +65,8 @@ docs/                PLAN, ARCHITECTURE, DECISIONS, STATUS
 
 ## Commands
 
+On a new computer, set up the tools, logins and secrets first: see [docs/SETUP.md](docs/SETUP.md).
+
 All from the repo root. Node 24.22.1 (`.nvmrc`), npm 12.
 
 | What                                       | Command                                                                               |
