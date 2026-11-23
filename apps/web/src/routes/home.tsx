@@ -9,7 +9,12 @@ export function HomePage() {
         with everyone else&apos;s when you reconnect.
       </p>
       <p className="text-sm text-stone-600 dark:text-stone-400">
-        Scaffold build (milestone M0). The editor arrives in M1.
+        In development: this is the milestone M0 scaffold. The editor arrives in M1.
+      </p>
+      {/* No sync server is deployed yet (planned for M8), so every build is local-only.
+          M2 replaces this line with the live connection status. */}
+      <p className="text-sm text-stone-600 dark:text-stone-400">
+        Sync isn&apos;t available yet. This build runs local-only, in your browser.
       </p>
     </section>
   );

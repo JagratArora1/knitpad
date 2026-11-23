@@ -1,0 +1,18 @@
+# Files the Vercel CLI must not upload on a remote build (`vercel deploy` from the repo root).
+# The CLI does not read .gitignore, so local-only files are listed here.
+# CI deploys upload only the prebuilt .vercel/output and do not use this file.
+node_modules
+dist
+dev-dist
+coverage
+playwright-report
+test-results
+blob-report
+data
+*.sqlite
+*.sqlite-*
+*.log
+*.tsbuildinfo
+.env
+.env.*
+!.env.example

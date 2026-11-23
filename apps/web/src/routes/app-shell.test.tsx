@@ -16,6 +16,12 @@ describe('app shell', () => {
     expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument();
   });
 
+  it('says the app is in development and that sync is not available yet', async () => {
+    renderAt('/');
+    expect(await screen.findByText(/^In development/)).toBeInTheDocument();
+    expect(screen.getByText(/^Sync isn.t available yet\./)).toBeInTheDocument();
+  });
+
   it('renders the not-found page for unknown routes', async () => {
     renderAt('/does-not-exist');
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();

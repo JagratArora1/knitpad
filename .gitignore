@@ -33,3 +33,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Vercel CLI link (project and org ids, pulled settings and env). The ids live in repo variables.
+.vercel/
