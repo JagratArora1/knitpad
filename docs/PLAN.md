@@ -18,7 +18,7 @@ CLAUDE.md (`npm install --before=<today minus 14 days> ...`), and recorded in DE
 - [x] Shared package: doc naming, permission model, Y.Doc field names, with tests
 - [x] Sync server stub: zod config, pino logger, Hocuspocus with `GET /health` and JSON 404, graceful shutdown, tests
 - [x] Smoke tests: Yjs convergence (text, board card move, delivery order), app shell render, Playwright shell + manifest + sync health
-- [x] CI workflow (`.github/workflows/ci.yml`) running the full check and the e2e smoke test; first GitHub run pending (see STATUS.md)
+- [x] CI workflow (`.github/workflows/ci.yml`) running the full check and the e2e smoke test; green on GitHub Actions
 - [x] Docs: README, CLAUDE.md, PLAN, ARCHITECTURE, DECISIONS, STATUS; `.env.example`; MIT license
 
 **Acceptance:** `npm run check:all` passes from a fresh clone (verified 2026-11-23, see STATUS.md).
