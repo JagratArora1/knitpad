@@ -1,0 +1,38 @@
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+export default defineConfig({
+  // One .env at the repo root serves both apps. Only VITE_* variables reach the client bundle.
+  envDir: '../../',
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      // 'prompt': a new version waits until the user accepts, so an update never
+      // reloads the page mid-edit. M1 adds the in-app update prompt.
+      registerType: 'prompt',
+      injectRegister: 'auto',
+      includeAssets: ['favicon.svg'],
+      manifest: {
+        name: 'knitpad',
+        short_name: 'knitpad',
+        description: 'Local-first collaborative notes and boards.',
+        theme_color: '#1c1917',
+        background_color: '#1c1917',
+        display: 'standalone',
+        start_url: '/',
+        // M1 generates 192/512 PNG and maskable icons with @vite-pwa/assets-generator.
+        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        navigateFallback: 'index.html',
+      },
+    }),
+  ],
+  server: { port: 5173, strictPort: true },
+  preview: { port: 4173, strictPort: true },
+  build: { sourcemap: true },
+});

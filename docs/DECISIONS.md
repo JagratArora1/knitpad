@@ -1,0 +1,199 @@
+# Decisions
+
+An ADR-lite log. Each entry: date, decision, alternatives considered, and why.
+Add an entry for every design or stack choice. Never delete an entry: if a decision
+changes, add a new entry that supersedes the old one and link back to it.
+
+Versions were picked on 2026-11-23 under the supply-chain rule (only releases published
+on or before 2026-11-09, see CLAUDE.md).
+
+---
+
+## D1. npm workspaces monorepo
+
+- **Date:** 2026-11-23
+- **Decision:** One repo with npm workspaces: `apps/web`, `apps/sync`, `packages/shared`, `e2e`.
+  Exact versions (`save-exact=true` in `.npmrc`), one root `package-lock.json`.
+- **Alternatives:** pnpm workspaces (stricter `node_modules`, faster), Turborepo/Nx on top, separate repos.
+- **Why:** pnpm is not installed on the dev machine and npm 12 workspaces cover what we need.
+  Four packages do not need a task runner; root scripts fan out with `--workspaces`.
+  Revisit if CI time grows past ~5 minutes.
+
+## D2. TypeScript 6.0.3, not 7.0
+
+- **Date:** 2026-11-23
+- **Decision:** `typescript@6.0.3` for `tsc` and for typed linting. Strict settings in
+  `tsconfig.base.json`, including `noUncheckedIndexedAccess`, `erasableSyntaxOnly` and
+  `verbatimModuleSyntax`.
+- **Alternatives:** `typescript@7.0.2` (the Go-native compiler, much faster).
+- **Why:** `typescript-eslint@8.72.1` declares `typescript >=4.8.4 <6.1.0` as its peer range, so
+  typed lint rules need TS 6. Running two compilers would let the editor and the linter disagree.
+  Revisit when typescript-eslint supports TS 7.
+
+## D3. Sync server: Hocuspocus 4 on Node 24
+
+- **Date:** 2026-11-23
+- **Decision:** `@hocuspocus/server@4.8.0` in `apps/sync`, a long-lived Node process. Clients use
+  `@hocuspocus/provider@4.8.0`.
+- **Alternatives:**
+  - Cloudflare Durable Objects (one object per document, e.g. with y-partyserver): scales
+    per document and hibernates idle sockets, but ties the core of the project to one vendor and
+    its local emulator, and the auth/persistence code would be Workers-specific.
+  - `y-websocket` server: minimal, but auth, persistence hooks, debounced stores and
+    multiplexing would all be hand-written.
+  - Hosted (Liveblocks, y-sweet, Tiptap Cloud): fast to start, but the project exists to show the
+    sync layer, so outsourcing it defeats the purpose.
+- **Why:** Hocuspocus gives the Yjs sync and awareness protocol, hooks for auth
+  (`onAuthenticate`, read-only connections via `connectionConfig.readOnly`), debounced
+  persistence (`onStoreDocument`) and one WebSocket for many documents, while leaving every
+  policy decision in our code. It runs the same on a laptop, in CI and on Fly.io or Railway.
+  Vercel cannot host a WebSocket server, so the sync server is deployed separately from the web app.
+
+## D4. Persistence: SQLite through the built-in `node:sqlite`
+
+- **Date:** 2026-11-23
+- **Decision:** Store document state in SQLite using Node 24's built-in `node:sqlite`
+  (`DatabaseSync`), wired through `@hocuspocus/extension-database` (`fetch`/`store`). Implemented in M2.
+- **Alternatives:** `@hocuspocus/extension-sqlite` (uses the native `sqlite3` addon), `better-sqlite3`
+  (native addon), Postgres (needs Docker locally and a paid or limited host).
+- **Why:** No native addon means no C/C++ toolchain on Windows and no prebuilt-binary drift in CI or
+  Docker. One file on a volume is enough for a single sync instance. The store sits behind a small
+  `DocumentStore` interface so Postgres can replace it if we ever run more than one instance.
+  `node:sqlite` was verified to load and round-trip a BLOB on Node 24.22.1; its stability level
+  in the Node 24 docs should be re-checked when M2 starts (verify when implementing).
+
+## D5. Run the sync server's TypeScript directly with Node type stripping
+
+- **Date:** 2026-11-23
+- **Decision:** `node src/index.ts` in dev, tests and production. No `tsc` emit, no bundler, no `tsx`.
+- **Alternatives:** `tsc` build to `dist/`, `tsx`, bundling with tsdown/esbuild.
+- **Why:** Node 24 strips types natively. It was verified on Node 24.22.1 that this also works for
+  `@knitpad/shared`, because npm links the workspace and Node resolves the symlink to a path outside
+  `node_modules`. Constraints this puts on code: only erasable syntax (no `enum`, no parameter
+  properties, no namespaces; enforced by `erasableSyntaxOnly`) and explicit `.ts` extensions on
+  relative imports (enforced by `NodeNext` resolution).
+
+## D6. Router: TanStack Router, code-based routes
+
+- **Date:** 2026-11-23
+- **Decision:** `@tanstack/react-router@1.170.46` with a code-based route tree in `apps/web/src/router.tsx`.
+- **Alternatives:** React Router 8 (fine, but less type-safe for params and search); TanStack Router
+  with file-based routing (needs a generated `routeTree.gen.ts` before typecheck, and the vite plugin).
+- **Why:** Fully typed params and search params, with loaders that can wait for IndexedDB. The app has
+  about five routes, so code-based routing is short and avoids a generated file in CI. Switch to
+  file-based routing if the route count passes ~15.
+
+## D7. Editor: TipTap 3 with the Yjs collaboration extensions
+
+- **Date:** 2026-11-23
+- **Decision:** `@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/extension-collaboration`,
+  `@tiptap/extension-collaboration-caret` and `@tiptap/y-tiptap`, all 3.33.0 (y-tiptap 3.2.0).
+- **Alternatives:** Lexical with its Yjs binding; BlockNote (built on TipTap, more opinionated);
+  raw ProseMirror with `y-prosemirror`.
+- **Why:** ProseMirror's schema-driven model is the most proven base for collaborative rich text, and
+  TipTap's Collaboration extension binds a `Y.XmlFragment` and includes a Yjs undo plugin
+  (`yUndoOptions`) meant to revert only the local user's changes (an M5 test must confirm this).
+  TipTap 3 replaced the cursor extension with `collaboration-caret`; `@tiptap/extension-collaboration-cursor`
+  belongs to TipTap 2 (its stray 3.0.0 release is marked deprecated) and must not be installed.
+  StarterKit's own `undoRedo` must be disabled when Collaboration is on (verify when implementing M1).
+
+## D8. Local persistence: y-indexeddb, behind an interface
+
+- **Date:** 2026-11-23
+- **Decision:** `y-indexeddb@9.0.12` persists each Y.Doc in IndexedDB. Wrap it in a `LocalStore`
+  module so it can be swapped.
+- **Alternatives:** A custom IndexedDB update log (with compaction); SQLite WASM on OPFS.
+- **Why:** It is the Yjs author's provider and widely used. Its last release was 2023-11-02, which is
+  a maintenance risk, but the format is simple (an append log of updates, compacted on load). If it
+  breaks with a future Yjs release, a ~150-line replacement using `Y.mergeUpdates` is the fallback.
+
+## D9. Board model: cards in a Y.Map with column id and fractional position
+
+- **Date:** 2026-11-23
+- **Decision:** `cards: Y.Map<cardId, Y.Map>` where each card holds `columnId` and a fractional-index
+  `position` string; `columns: Y.Map<columnId, Y.Map>` with `position`. Order is computed by
+  sorting on `(position, id)`.
+- **Alternatives:** One `Y.Array` of card ids per column.
+- **Why:** With arrays, a move is delete-plus-insert, so two users moving the same card concurrently
+  can duplicate it. With a field write, concurrent moves resolve to a single column (last writer wins
+  per field) and the card can never appear twice. The M0 smoke test already exercises this.
+
+## D10. PWA: vite-plugin-pwa with `generateSW` and a prompt to update
+
+- **Date:** 2026-11-23
+- **Decision:** `vite-plugin-pwa@2.0.0` (Workbox 7.4), `registerType: 'prompt'`.
+- **Alternatives:** Hand-written service worker; `autoUpdate`.
+- **Why:** Precaching the app shell is solved by Workbox. `prompt` means a new version never reloads
+  the page under someone who is typing; M1 adds the update banner.
+
+## D11. Styling: Tailwind CSS 4 through the Vite plugin
+
+- **Date:** 2026-11-23
+- **Decision:** `tailwindcss@4.3.5` with `@tailwindcss/vite`. No component library.
+- **Why:** No runtime cost, no config file in v4, and the UI is small enough that accessible primitives
+  can be written and tested in-house. Revisit (e.g. React Aria) if dialogs, menus and comboboxes
+  start costing more than a session each.
+
+## D12. Testing stack
+
+- **Date:** 2026-11-23
+- **Decision:** Vitest 5.1 (one root config with per-package `projects`), jsdom 31 and Testing Library
+  for components, Playwright 1.65 for multi-browser end-to-end tests, fast-check (M3) for property tests.
+- **Why:** Vitest shares Vite's transform pipeline, so tests see the same code as the build.
+  Playwright can drive several isolated browser contexts and toggle each offline
+  (`browserContext.setOffline`), which is exactly what convergence tests need.
+
+## D13. Linting: ESLint 10 flat config, with the `jsx-a11y-x` fork
+
+- **Date:** 2026-11-23
+- **Decision:** ESLint 10.14 + typescript-eslint 8.72 (`recommendedTypeChecked`), react-hooks 7.1,
+  react-refresh 0.5, `eslint-plugin-jsx-a11y-x@0.2.0`, Prettier 3.9 with `eslint-config-prettier`.
+- **Alternatives:** `eslint-plugin-jsx-a11y@6.10.2`; staying on ESLint 9; Biome or oxlint.
+- **Why:** The original jsx-a11y has not released since 2024-10 and its peer range stops at ESLint 9.
+  The `es-tooling` fork supports ESLint 10, has fewer dependencies and is widely downloaded. Static
+  a11y linting is a first line only; axe in Playwright (M7) is the real audit.
+
+## D14. Auth on connect: short-lived JWTs verified with `jose`
+
+- **Date:** 2026-11-23
+- **Decision:** Clients send a JWT as the Hocuspocus token. The sync server verifies it with
+  `jose@6.2.16` (HS256 with `JWT_SECRET` for now). Which identity provider issues user sessions is
+  decided at the start of M4 (see the open questions in ARCHITECTURE.md).
+- **Why:** Stateless verification on every connect, standard claims (`sub`, `exp`), and a clean path to
+  verify tokens from an external OIDC provider (latchkey) with a JWKS later.
+
+## D15. One `.env` at the repo root
+
+- **Date:** 2026-11-23
+- **Decision:** Both apps read the root `.env` (`envDir: '../../'` in Vite, `--env-file-if-exists` in Node).
+- **Why:** One file to copy from `.env.example`. Vite only exposes `VITE_*` variables to the bundle,
+  so server secrets in the same file never reach the browser.
+
+## D16. Structured logging with pino
+
+- **Date:** 2026-11-23
+- **Decision:** `pino@10.4.0` in the sync server; `pino-pretty` for local reading only.
+- **Why:** JSON logs, cheap, with redaction paths for tokens and cookies.
+
+## D17. Accepted: moderate dev-only advisory in minimatch (GHSA-g3hv-75wg-m249)
+
+- **Date:** 2026-11-23
+- **Decision:** Accept for now. `minimatch@10.2.6` is pulled in by ESLint, typescript-eslint and
+  jsx-a11y-x (dev only). The fix is in minimatch 11.0.1+, which those packages adopt in releases
+  published after the 2026-11-09 cutoff (eslint 10.15.0, typescript-eslint 8.73.0).
+- **Why:** It is a denial-of-service via crafted glob patterns, and the only patterns in play are our
+  own lint config. Upgrade ESLint and typescript-eslint once those releases are 14 days old.
+
+## D18. Accepted: deprecated `glob@11.1.0` under workbox-build
+
+- **Date:** 2026-11-23
+- **Decision:** Accept for now. `workbox-build@7.4.1` (the latest, required by vite-plugin-pwa 2.0) depends
+  on `glob ^11.0.1`, and every glob 11.x release is marked deprecated in favour of newer majors.
+- **Alternatives:** an `overrides` entry forcing a newer glob major (untested against workbox's API);
+  dropping vite-plugin-pwa for a hand-written service worker.
+- **Why:** It runs only at build time over our own `dist/` files, never in the browser or on the server.
+  The same glob also carries a moderate advisory (GHSA-3g3m-2fjr-6pw4, AbortSignal cancellation bypass),
+  which needs attacker-controlled glob calls that do not exist in our build. All 681 locked package
+  versions were checked: published on or before 2026-11-09, and this is the only deprecated one.
+  `npm audit` reports 13 moderate findings in total, all from this advisory and D17's. Re-check when
+  Workbox releases a new version.

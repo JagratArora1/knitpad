@@ -1,0 +1,27 @@
+import { loadConfig } from './config.ts';
+import { createLogger } from './logger.ts';
+import { createSyncServer } from './server.ts';
+
+const config = loadConfig(process.env);
+const logger = createLogger(config);
+const sync = createSyncServer(config, logger);
+
+const { port } = await sync.start();
+logger.info({ host: config.host, port }, 'sync server listening');
+
+let stopping = false;
+function shutdown(signal: NodeJS.Signals): void {
+  if (stopping) return;
+  stopping = true;
+  logger.info({ signal }, 'shutting down');
+  sync.stop().then(
+    () => process.exit(0),
+    (error: unknown) => {
+      logger.error({ err: error }, 'shutdown failed');
+      process.exit(1);
+    },
+  );
+}
+
+process.once('SIGINT', shutdown);
+process.once('SIGTERM', shutdown);

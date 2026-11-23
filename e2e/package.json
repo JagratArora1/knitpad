@@ -1,0 +1,16 @@
+{
+  "name": "@knitpad/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Playwright end-to-end tests: app shell smoke now; multi-client offline convergence from M3.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit -p .",
+    "install-browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0"
+  }
+}

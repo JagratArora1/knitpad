@@ -1,0 +1,273 @@
+# Architecture
+
+knitpad is **client-authoritative**. Every device holds a full replica of the documents it has
+opened, edits that replica directly, and persists it locally. The sync server relays and stores
+CRDT updates but never decides what a document "really" says: any two replicas that have seen the
+same set of updates are identical, whatever order the updates arrived in.
+
+Status markers: **(M0)** exists now; **(Mn)** is planned for milestone n (see [PLAN.md](PLAN.md)).
+
+Contents: [Components](#components) · [Data model](#data-model) · [Protocols](#protocols) ·
+[Key flows](#key-flows) · [Failure handling](#failure-handling) · [Security](#security-and-threat-model) ·
+[Performance targets](#performance-targets) · [Open questions](#open-questions)
+
+## Components
+
+```mermaid
+flowchart LR
+  subgraph Device["Browser (one per device / tab)"]
+    UI["React UI<br/>TipTap editor, board"]
+    YD["Y.Doc replicas<br/>(one per open document)"]
+    IDB[("IndexedDB<br/>y-indexeddb")]
+    SW["Service worker<br/>(Workbox precache)"]
+    WK["Search worker<br/>(transformers.js, M6)"]
+    UI <--> YD
+    YD <--> IDB
+    YD -. "text chunks" .-> WK
+  end
+  subgraph Server["apps/sync (Node 24)"]
+    HP["Hocuspocus<br/>sync + awareness"]
+    AUTH["onAuthenticate<br/>JWT + permissions"]
+    DB[("SQLite<br/>node:sqlite")]
+    HP --> AUTH
+    HP <--> DB
+  end
+  YD <-- "WebSocket (Yjs sync protocol)" --> HP
+  SW -. "serves app shell offline" .-> UI
+```
+
+| Component                     | Lives in                                                       | Responsibility                                                                                                                                                                      |
+| ----------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App shell and routes **(M0)** | `apps/web/src/router.tsx`, `routes/`                           | TanStack Router tree, layout, skip link, not-found page.                                                                                                                            |
+| Local store **(M1)**          | `apps/web/src/lib/local-store/`                                | Open a Y.Doc by name, attach y-indexeddb, expose `whenSynced`, destroy on close. Hides y-indexeddb behind an interface (D8).                                                        |
+| Note editor **(M1)**          | `apps/web/src/features/editor/`                                | TipTap bound to `NOTE_FIELDS.content` via Collaboration; caret and presence from M2.                                                                                                |
+| Workspace index **(M1)**      | `apps/web/src/features/workspace/`                             | The workspace Y.Doc listing notes and boards for the sidebar.                                                                                                                       |
+| Sync client **(M2)**          | `apps/web/src/lib/sync/`                                       | One `HocuspocusProviderWebsocket` shared by all open docs; a `HocuspocusProvider` per doc; token refresh; connection status.                                                        |
+| Board **(M4)**                | `apps/web/src/features/board/`, `packages/shared/src/board.ts` | Pure board operations over Y.Doc (shared, unit- and property-tested) plus the UI.                                                                                                   |
+| History **(M5)**              | `apps/web/src/features/history/`, `apps/sync/src/versions/`    | Snapshots, preview and restore.                                                                                                                                                     |
+| Search **(M6)**               | `apps/web/src/features/search/`                                | Web Worker that embeds text chunks on-device and ranks by cosine similarity.                                                                                                        |
+| Shared package **(M0)**       | `packages/shared/src/`                                         | Doc naming (`ws/<workspaceId>/<kind>/<docId>`), roles and actions, Y.Doc field names, plain-data types. Isomorphic: no DOM or Node types.                                           |
+| Sync server **(M0 stub)**     | `apps/sync/src/`                                               | `config.ts` (zod env), `logger.ts` (pino), `server.ts` (Hocuspocus + `/health`), `index.ts` (entry, signals). M2 adds `auth/`, `store/`; M4 `accounts/`, `shares/`; M5 `versions/`. |
+| End-to-end tests **(M0)**     | `e2e/`                                                         | Playwright: starts the sync server and the production web build. M3 adds multi-context offline convergence.                                                                         |
+
+## Data model
+
+### Document names (M0)
+
+Every synced Y.Doc has a name `ws/<workspaceId>/<kind>/<docId>` (`packages/shared/src/doc-names.ts`).
+Ids match `^[A-Za-z0-9_-]{8,64}$`, so names are safe as SQL keys, IndexedDB names and URL segments.
+`kind` is `note`, `board` or `workspace`. The server parses the name on connect to find the workspace
+for permission checks; an unparseable name is rejected before any document is loaded.
+
+### Y.Doc layouts (M0 constants, implemented M1–M4)
+
+Field names are in `packages/shared/src/schema.ts`. Renaming one is a migration: bump `SCHEMA_VERSION`.
+
+| Kind        | Root shared types                                                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `note`      | `content`: `Y.XmlFragment` (ProseMirror doc via TipTap Collaboration). `meta`: `Y.Map` `{ title, createdAt, schemaVersion }`.          |
+| `board`     | `columns`: `Y.Map<columnId, Y.Map{ title, position }>`. `cards`: `Y.Map<cardId, Y.Map{ title, columnId, position, noteId? }>`. `meta`. |
+| `workspace` | `docs`: `Y.Map<docId, Y.Map{ kind, title, createdAt, deleted? }>`. `meta`: `{ name, createdAt }`.                                      |
+
+Board order uses fractional-index strings (`position`), sorted with the id as tie-breaker. A move is
+one write to `columnId` and `position`, so concurrent moves converge to one place (D9). A card whose
+`columnId` no longer exists (column deleted concurrently with a move into it) is shown in the first
+column and flagged, rather than dropped.
+
+### Server tables (M2–M5, SQLite)
+
+```sql
+-- M2
+CREATE TABLE documents (name TEXT PRIMARY KEY, state BLOB NOT NULL, updated_at INTEGER NOT NULL);
+-- M4
+CREATE TABLE users (id TEXT PRIMARY KEY, provider TEXT NOT NULL, provider_sub TEXT NOT NULL,
+                    display_name TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE (provider, provider_sub));
+CREATE TABLE workspaces (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id), created_at INTEGER NOT NULL);
+CREATE TABLE memberships (workspace_id TEXT NOT NULL REFERENCES workspaces(id), user_id TEXT NOT NULL REFERENCES users(id),
+                          role TEXT NOT NULL CHECK (role IN ('owner','editor','viewer')), PRIMARY KEY (workspace_id, user_id));
+CREATE TABLE share_links (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+                          token_hash BLOB NOT NULL UNIQUE, permission TEXT NOT NULL CHECK (permission IN ('view','edit')),
+                          created_by TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER, revoked_at INTEGER);
+-- M5
+CREATE TABLE versions (id TEXT PRIMARY KEY, doc_name TEXT NOT NULL, created_at INTEGER NOT NULL,
+                       created_by TEXT, label TEXT, state BLOB NOT NULL);
+```
+
+This schema is a starting proposal; adjust it in the milestone that implements it and record the change.
+
+### Permissions (M0 model, enforced from M2/M4)
+
+`packages/shared/src/permissions.ts`: roles `owner > editor > viewer`, an action table, and
+`isReadOnly(role)`. A share link grants `viewer` or `editor`, never `owner`. The client uses the table
+to hide controls; the **server** is the only enforcement point: a read-only role gets
+`connectionConfig.readOnly = true` in `onAuthenticate`, so Hocuspocus drops its document updates.
+
+### Local data (M1)
+
+One IndexedDB database per Y.Doc name (y-indexeddb's layout), plus the workspace index doc. Local-only
+workspaces use the same doc names as synced ones, so "publish to sync" (M4) is just connecting a
+provider: the CRDT merge uploads the local history.
+
+## Protocols
+
+- **Sync (M2):** the Yjs sync protocol over WebSocket as implemented by Hocuspocus 4: step 1 sends a state
+  vector, step 2 replies with the missing updates, then incremental updates flow both ways. Many documents
+  share one socket (`HocuspocusProviderWebsocket`).
+- **Awareness (M2):** `y-protocols/awareness` carries ephemeral presence: `{ user: { id, name, color }, cursor }`.
+  Never persisted. The caret extension renders remote selections.
+- **Auth (M2):** the provider sends a token (string or async getter) on connect; `onAuthenticate` verifies it.
+  Claims (proposal): `sub` (user id), `name`, `exp` (≤ 15 minutes), and for share-link guests `ws` and `role`.
+- **HTTP (M0):** `GET /health` returns `200 {"status":"ok","service":"knitpad-sync","uptimeSeconds":n}`,
+  `Cache-Control: no-store`. Every other plain HTTP path returns `404 {"error":"not_found"}`.
+  M4 adds `/auth/*` and `/shares/*` routes.
+
+## Key flows
+
+### Local edit (M1)
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant E as TipTap editor
+  participant Y as Y.Doc
+  participant I as IndexedDB (y-indexeddb)
+  U->>E: types
+  E->>Y: ProseMirror transaction -> Yjs transaction (origin: local)
+  Y-->>I: update appended (async)
+  Y-->>E: no-op (change already applied)
+  Note over Y,I: On reload, y-indexeddb replays the stored updates into a fresh Y.Doc before the editor mounts.
+```
+
+### Connect, authenticate, sync (M2)
+
+```mermaid
+sequenceDiagram
+  participant C as Client (provider)
+  participant S as Hocuspocus
+  participant A as onAuthenticate
+  participant D as SQLite
+  C->>S: WebSocket upgrade (Origin checked)
+  C->>S: Auth message (doc name + JWT)
+  S->>A: verify JWT, parseDocName, look up role
+  alt invalid token, bad name or no access
+    A-->>S: throw
+    S-->>C: permission denied, close
+  else ok
+    A-->>S: context {userId, role}; readOnly if viewer
+    S->>D: onLoadDocument (first connection only): fetch state
+    S-->>C: sync step 1/2 (missing updates both ways)
+    C-->>S: incremental updates (dropped if readOnly)
+    S->>D: onStoreDocument (debounced 2s, max 10s)
+  end
+```
+
+### Offline edits and reconnect (M3)
+
+```mermaid
+sequenceDiagram
+  participant A as Alice (offline)
+  participant S as Sync server
+  participant B as Bob (online)
+  Note over A: network drops; edits continue into Y.Doc + IndexedDB
+  B->>S: edits (applied, broadcast)
+  A->>A: edits (local only)
+  Note over A: network returns; provider reconnects with backoff
+  A->>S: sync step 1 (Alice's state vector)
+  S-->>A: Bob's updates Alice lacks
+  A->>S: Alice's offline updates
+  S-->>B: Alice's updates (broadcast)
+  Note over A,B: Both replicas now hold the same update set, so they are identical.
+```
+
+### Share link (M4)
+
+```mermaid
+sequenceDiagram
+  participant O as Owner
+  participant S as Sync server
+  participant G as Guest
+  O->>S: POST /shares {workspaceId, permission}
+  S-->>O: URL with 32-byte random token (only its SHA-256 is stored)
+  G->>S: open /s/<token>
+  S->>S: hash, look up, check expiry and revocation
+  S-->>G: short-lived JWT {sub, ws, role: viewer|editor}
+  G->>S: WebSocket connect with that JWT (read-only if viewer)
+```
+
+### Restore a version (M5)
+
+Restore is a forward edit, never a rewind: the client loads the snapshot into a scratch Y.Doc, reads it
+as ProseMirror JSON, and replaces the live document content in one local transaction. That change syncs
+like any other edit, other users see it, and the restoring user can undo it.
+
+## Failure handling
+
+| Failure                                     | Behaviour                                                                                                                                                                       |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Network drops                               | Editing continues; IndexedDB persists. Status shows "Offline, N changes not synced" (M3). The provider reconnects with backoff.                                                 |
+| Sync server restarts                        | Clients reconnect and re-run sync step 1/2; nothing is lost because both sides keep full state. Pending debounced stores are flushed on graceful shutdown (`server.destroy()`). |
+| Server crashes before a debounced store     | Up to `maxDebounce` (10 s) of server-side state may be missing, but every client that made those edits still has them and re-sends them on reconnect.                           |
+| IndexedDB unavailable (private mode, quota) | Fall back to in-memory docs with a visible warning (M1). Request `navigator.storage.persist()` on first edit.                                                                   |
+| Token expired mid-session                   | Provider token getter fetches a fresh token; on failure, show "Sign in to keep syncing" while local editing continues.                                                          |
+| Viewer tries to write                       | Server drops the update (read-only connection). The UI also sets the editor non-editable.                                                                                       |
+| Corrupt or hostile update                   | Wrap `applyUpdate` on the server in try/catch, close that connection, log the doc name (never the payload). Cap message size with `websocketOptions.maxPayload` (M2).           |
+| Column deleted while a card moves into it   | Card renders in the first column with a "recovered" marker (see Data model).                                                                                                    |
+| Divergent schema versions                   | `meta.schemaVersion` checked on open; older clients open newer docs read-only with an "update the app" banner (M5+).                                                            |
+
+## Security and threat model
+
+Assets: document contents, membership and share tokens, user identity. Adversaries: an anonymous
+internet client, a user with a view link, a malicious collaborator with edit rights, and a stolen device.
+
+- **Authentication (M2):** every WebSocket connection must present a valid JWT; there is no anonymous sync.
+  Short expiry, HS256 secret from the environment, `alg` pinned on verify. Secrets never logged.
+- **Authorization (M2/M4):** checked server-side per document on connect, from the doc name's workspace id and
+  the membership table. Viewer connections are read-only at the protocol level. Client-side checks are UX only.
+- **Share links (M4):** 256-bit random tokens, stored hashed, expiring and revocable; a link never grants owner.
+- **Input validation:** doc names parsed with an allow-list pattern (no path traversal into storage keys);
+  env parsed with zod at startup; WebSocket payload size capped.
+- **Origin and transport:** `ALLOWED_ORIGINS` checked on upgrade (M2); WSS and HTTPS only in production (M8).
+  CSP with `connect-src` limited to the sync origin.
+- **XSS:** TipTap renders through ProseMirror's schema, not raw HTML. No `dangerouslySetInnerHTML`.
+  Pasted HTML is parsed by the schema, which drops unknown nodes and attributes. Links get `rel="noopener noreferrer"`.
+- **Malicious collaborator:** an editor can write anything into a doc they can edit (that is what edit means),
+  including huge updates. Mitigations: payload caps, per-connection rate limit (M7), version history to recover (M5).
+  CRDTs do not stop a vandal; history does.
+- **Local data:** IndexedDB is not encrypted at rest. A stolen unlocked device exposes local docs. Documented,
+  not solved; "sign out and clear local data" is an M4 task.
+- **Search privacy (M6):** embeddings are computed in the browser; no note text is sent anywhere for search.
+  An e2e test intercepts all requests during indexing and search and fails if any body contains note text.
+- **Supply chain:** exact versions, lockfile, 14-day release age rule, `npm audit` reviewed each milestone.
+
+## Performance targets
+
+These are **targets to measure against, not results**. Real numbers go in `bench/results/` and the README
+only after they are measured (M7). Record the machine and browser with every number.
+
+| Metric                                                 | Target                                         |
+| ------------------------------------------------------ | ---------------------------------------------- |
+| Open a 10k-block note from IndexedDB to editable       | < 1.5 s on a mid-range laptop                  |
+| Keystroke to paint, 10k-block note, p95                | < 50 ms                                        |
+| Remote edit visible on another client, localhost, p95  | < 100 ms                                       |
+| Remote edit visible, deployed same-region server, p95  | < 250 ms                                       |
+| Initial JS for the app shell (gzip)                    | ≤ 200 kB; editor, board and search load lazily |
+| Semantic search top-10 over 10k chunks, after indexing | < 100 ms                                       |
+| axe violations on every route and dialog               | 0                                              |
+
+## Open questions
+
+1. **Identity provider for accounts (decide at M4 start).** Options: GitHub OAuth (free, quick, developer
+   audience); email magic links (needs an email provider, may cost); latchkey OIDC (Jagrat's own provider;
+   ideal for the portfolio story, depends on latchkey being deployable). Leaning: start with latchkey if it is
+   ready, otherwise GitHub OAuth behind an `IdentityProvider` interface so latchkey slots in later.
+2. **Snapshot strategy (decide in M5).** Full encoded-state copies per version (simple, restore is easy,
+   storage grows linearly) versus Yjs snapshots with `gc: false` (enables diffs, but the live doc grows
+   forever). Leaning: full copies with retention (hourly for a day, daily for a month).
+3. **Embedding model (decide in M6).** Must have ONNX weights usable by transformers.js 4, small download,
+   permissive license. Candidates to verify: all-MiniLM-L6-v2 family, newer small multilingual models.
+4. **Drag and drop library (decide in M4).** dnd-kit versus Pragmatic drag and drop: pick on keyboard and
+   screen-reader support, bundle size and maintenance at that time.
+5. **Hosting for the sync server (decide in M8).** Fly.io (Docker, volumes) versus Railway. Free allowances
+   change often; check current pricing then and record it.
+6. **Multiple sync instances.** Not needed for a portfolio deployment. If needed, Hocuspocus's Redis extension
+   plus Postgres would replace the single SQLite file.

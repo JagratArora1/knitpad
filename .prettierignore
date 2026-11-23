@@ -1,0 +1,10 @@
+node_modules
+package-lock.json
+dist
+dev-dist
+coverage
+playwright-report
+test-results
+*.gen.ts
+*.sqlite
+data
