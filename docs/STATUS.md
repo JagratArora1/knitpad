@@ -31,7 +31,7 @@ write, destroy, reopen and same state. Install `@vite-pwa/assets-generator` (dev
 - Production (first deploy, remote Vercel build): `bash scripts/smoke-web.sh https://knitpad-snowy.vercel.app`
   passes all 24 checks; in Chromium the service worker controls the page, the shell reloads offline, and
   there are no CSP errors. Per-deployment URLs return 302 (Vercel Authentication); production is public.
-- GitHub Actions: CI on this session's push to be recorded here once it has run.
+- GitHub Actions run 45167932314 (36c8cf8): check and e2e green; deploys skipped with the no-token notice.
 
 ## Jagrat must do or decide
 
