@@ -9,7 +9,7 @@ Status markers: **(M0)** exists now; **(Mn)** is planned for milestone n (see [P
 
 Contents: [Components](#components) · [Data model](#data-model) · [Protocols](#protocols) ·
 [Key flows](#key-flows) · [Failure handling](#failure-handling) · [Security](#security-and-threat-model) ·
-[Performance targets](#performance-targets) · [Open questions](#open-questions)
+[Performance targets](#performance-targets) · [Deployment](#deployment) · [Open questions](#open-questions)
 
 ## Components
 
@@ -227,7 +227,8 @@ internet client, a user with a view link, a malicious collaborator with edit rig
 - **Input validation:** doc names parsed with an allow-list pattern (no path traversal into storage keys);
   env parsed with zod at startup; WebSocket payload size capped.
 - **Origin and transport:** `ALLOWED_ORIGINS` checked on upgrade (M2); WSS and HTTPS only in production (M8).
-  CSP with `connect-src` limited to the sync origin.
+  The web app's CSP (in `apps/web/vercel.json`, **M0**) allows `connect-src 'self'` only; the sync origin
+  (`wss://…`) is added when the sync server is deployed (M8). See [Deployment](#deployment).
 - **XSS:** TipTap renders through ProseMirror's schema, not raw HTML. No `dangerouslySetInnerHTML`.
   Pasted HTML is parsed by the schema, which drops unknown nodes and attributes. Links get `rel="noopener noreferrer"`.
 - **Malicious collaborator:** an editor can write anything into a doc they can edit (that is what edit means),
@@ -254,6 +255,53 @@ only after they are measured (M7). Record the machine and browser with every num
 | Semantic search top-10 over 10k chunks, after indexing | < 100 ms                                       |
 | axe violations on every route and dialog               | 0                                              |
 
+## Deployment
+
+The two apps deploy to different hosts because they have different shapes ([D19](DECISIONS.md)).
+
+| Part                     | Host                                                       | Status                                                                                    |
+| ------------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `apps/web` (static SPA)  | Vercel Hobby, project `knitpad`, root directory `apps/web` | **Live (M0)** at <https://knitpad-snowy.vercel.app>, local-only                           |
+| `apps/sync` (Hocuspocus) | Fly.io or Railway: Docker image, volume for SQLite (M8)    | Not deployed. Vercel can't host it: it needs long-lived WebSockets and a persistent disk. |
+
+**Pipeline (M0).** `.github/workflows/ci.yml` runs `check` and `e2e`. Only when both pass does a deploy job
+run: `deploy-preview` for a pull request (GitHub environment `preview`, URL behind Vercel Authentication)
+or `deploy-production` for a push to `main` (environment `production`, the public alias). Each one runs
+`vercel pull`, then `vercel build` on the runner (`npm ci` at the repo root, then `vite build` in
+`apps/web`), then `vercel deploy --prebuilt`, so the deployed files are built from the commit CI tested.
+Production then checks that the alias serves this build's bundle and runs `scripts/smoke-web.sh`.
+A small `vercel-token` job skips both deploy jobs with a notice while the `VERCEL_TOKEN` secret is missing.
+Production deploys never cancel each other (they queue); a newer push to a pull request cancels the
+older run and its preview. The Vercel project is not connected to the Git repo and `vercel.json` sets
+`git.deploymentEnabled: false`, so only Actions deploys.
+
+**Serving rules (`apps/web/vercel.json`).**
+
+- **SPA fallback:** any path whose last segment has no file extension is rewritten to `/index.html`, so
+  `/w/<id>/n/<id>` deep links load the app. Paths with an extension are never rewritten: a missing
+  `/assets/x.js` is a 404, not HTML served with an immutable cache header. Real files always win, because
+  Vercel checks the filesystem before rewrites.
+- **Caching:** `/assets/*` (content-hashed by Vite) is `public, max-age=31536000, immutable`. `sw.js`,
+  `registerSW.js`, `workbox-*.js` and `manifest.webmanifest` are `max-age=0, must-revalidate`, so a
+  service worker update check always sees the current files and the update prompt (D10) can appear.
+  `index.html` keeps Vercel's default (`max-age=0, must-revalidate`).
+- **Security headers:** CSP `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none';
+base-uri 'self'; form-action 'self'; frame-ancestors 'none'`; `Referrer-Policy: no-referrer` (share-link
+  tokens will be in URLs from M4); a `Permissions-Policy` that turns off camera, microphone, geolocation,
+  payment, USB and topics; `X-Content-Type-Options: nosniff`; `X-Frame-Options: DENY`;
+  `Cross-Origin-Opener-Policy: same-origin`; HSTS.
+- **Keep the CSP in step with features:** M2/M8 add the sync origin to `connect-src`; M6 needs
+  `'wasm-unsafe-eval'` in `script-src` for the WASM fallback and the model host in `connect-src` (or
+  self-hosted model files). Inline styles are allowed because TipTap injects a `<style>` tag by default and
+  the collaboration caret sets `style` attributes; inline scripts are not allowed.
+
+**Environment.** `VITE_SYNC_URL` is deliberately **unset** in every Vercel environment, so the build is
+local-only and the start page says sync isn't available yet. When the sync server is live (M8), set
+`VITE_SYNC_URL=wss://<sync host>` for production in Vercel, add that origin to the CSP `connect-src`, and
+add the web origin to the sync server's `ALLOWED_ORIGINS`. `VITE_*` values are baked in at build time, so a
+change needs a new deploy.
+
 ## Open questions
 
 1. **Identity provider for accounts (decide at M4 start).** Options: GitHub OAuth (free, quick, developer
@@ -268,6 +316,6 @@ only after they are measured (M7). Record the machine and browser with every num
 4. **Drag and drop library (decide in M4).** dnd-kit versus Pragmatic drag and drop: pick on keyboard and
    screen-reader support, bundle size and maintenance at that time.
 5. **Hosting for the sync server (decide in M8).** Fly.io (Docker, volumes) versus Railway. Free allowances
-   change often; check current pricing then and record it.
+   change often; check current pricing then and record it. (The web app's host is decided: Vercel, D19.)
 6. **Multiple sync instances.** Not needed for a portfolio deployment. If needed, Hocuspocus's Redis extension
    plus Postgres would replace the single SQLite file.

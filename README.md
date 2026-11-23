@@ -6,6 +6,9 @@ without conflicts when it reconnects.**
 > Status: in development, milestone M0 complete (scaffold, tooling, CI). Features below are **planned**
 > unless marked as working. See [docs/PLAN.md](docs/PLAN.md).
 
+**Live:** <https://knitpad-snowy.vercel.app>. Today that is the M0 scaffold (app shell, plus a service
+worker that serves it offline); it runs local-only because the sync server isn't deployed yet.
+
 ## The problem
 
 Most collaborative apps are server-authoritative: the server holds the truth, and the client is a view
@@ -79,6 +82,7 @@ apps/web/          React PWA (Vite, TipTap, Yjs, y-indexeddb, TanStack Router, T
 apps/sync/         Hocuspocus sync server (Node 24 runs the TypeScript directly)
 packages/shared/   Doc naming, permission model, Y.Doc schema (used by both apps)
 e2e/               Playwright end-to-end tests (starts the sync server and the web build)
+scripts/           smoke-web.sh: checks a deployed web build (routes, headers, service worker)
 docs/              PLAN, ARCHITECTURE, DECISIONS, STATUS
 ```
 
@@ -104,6 +108,20 @@ npx playwright install chromium
 npm run test:e2e              # Playwright smoke tests
 ```
 
+## Deployment
+
+| Part                                 | Where                                                                | Status                                             |
+| ------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------- |
+| `apps/web` (static Vite PWA)         | Vercel project `knitpad`, <https://knitpad-snowy.vercel.app>         | Live; local-only (`VITE_SYNC_URL` unset)           |
+| `apps/sync` (Hocuspocus, WebSockets) | Fly.io or Railway, with a volume for the SQLite file (decided in M8) | Not deployed; Vercel can't host a WebSocket server |
+
+GitHub Actions deploys the web app only after CI passes: a pull request gets a preview deployment and a
+push to `main` a production deployment, each built on the runner with `vercel build` and uploaded with
+`vercel deploy --prebuilt`. The Vercel project isn't connected to the Git repo, so nothing deploys twice.
+`apps/web/vercel.json` holds the SPA fallback, the service worker cache headers and the security headers
+(CSP, referrer, permissions, nosniff). Details: [ARCHITECTURE, Deployment](docs/ARCHITECTURE.md#deployment)
+and [D19](docs/DECISIONS.md).
+
 ## How it is tested and measured
 
 What exists now (M0):
@@ -117,7 +135,7 @@ What exists now (M0):
 - **Component tests** (Testing Library, queried by role) for the app shell and not-found route.
 - **Playwright smoke tests** against the production build: shell renders, the skip link is the first tab
   stop, the web app manifest is served, and the sync server reports healthy.
-- **CI** runs all of the above on every push and pull request.
+- **CI** runs all of the above on every push and pull request, and deploys the web app only after it passes.
 
 Planned proof (results will be published here only once measured):
 
@@ -147,7 +165,7 @@ Planned proof (results will be published here only once measured):
 | M5        | Version history, snapshots, per-user undo                                     |
 | M6        | On-device semantic search (WebGPU)                                            |
 | M7        | Performance (large docs, lazy loading, bundle budget) and accessibility audit |
-| M8        | Deploy, blog post with measured numbers, demo video                           |
+| M8        | Sync server deploy, blog post with measured numbers, demo video (web is live) |
 
 Details and acceptance criteria: [docs/PLAN.md](docs/PLAN.md).
 

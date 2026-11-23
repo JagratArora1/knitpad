@@ -153,9 +153,15 @@ Install at start: `@axe-core/playwright`; a bundle-size tool (decide: `size-limi
 
 **Goal:** a live demo, a write-up with measured numbers, and a short video.
 
+The web app's deployment was done early (2026-11-23, D19), so every milestone is live as it lands. The sync
+server, wiring the two together, and the rest of this milestone remain.
+
+- [x] Deploy the web app as a static SPA on Vercel Hobby (project `knitpad`, https://knitpad-snowy.vercel.app), deployed by GitHub Actions only after CI passes (pull request → preview, `main` → production, then a smoke check). SPA fallback, service worker cache headers, security headers (CSP, HSTS, `Referrer-Policy`, `Permissions-Policy`, nosniff). Local-only: `VITE_SYNC_URL` unset.
+- [ ] Turn on CD: Jagrat adds the `VERCEL_TOKEN` repository secret; then check that the next push to `main` deploys and passes the smoke check, and that a pull request gets a preview.
 - [ ] Build and run `apps/sync/Dockerfile` locally (needs Docker Desktop); fix anything the untested M0 draft got wrong.
-- [ ] Deploy the sync server: Fly.io (Docker image, volume for SQLite, `/health` check) or Railway. Check current free allowances and costs at the time and record them in DECISIONS. Secrets via the platform, never in the repo.
-- [ ] Deploy the web app as a static SPA on Cloudflare Pages (free) or Vercel Hobby (free; no WebSockets needed there). Security headers: CSP with `connect-src` for the sync origin, HSTS, `Referrer-Policy`.
+- [ ] Deploy the sync server: Fly.io (Docker image, volume for SQLite, `/health` check) or Railway, not Vercel (it can't host WebSocket servers). Check current free allowances and costs at the time and record them in DECISIONS. Secrets via the platform, never in the repo.
+- [ ] Connect the web app to the sync server in production: set `VITE_SYNC_URL=wss://<sync host>` for production in Vercel, add that origin to the CSP `connect-src` in `apps/web/vercel.json`, add the web origin to the server's `ALLOWED_ORIGINS`, then redeploy and check live sync.
+- [ ] Optional: custom domains for the web app and the sync server; update `PRODUCTION_URL` in `ci.yml`, `ALLOWED_ORIGINS`, the README and STATUS.
 - [ ] Production smoke: run the e2e smoke and convergence specs against the deployed URLs.
 - [ ] Demo video script `docs/DEMO-SCRIPT.md` (2–3 minutes): two windows offline, edit, reconnect and merge; live cursors; share link; restore a version; search with the network off.
 - [ ] Blog post in the portfolio repo (`C:\Users\hp\Downloads\Jagrat_Portfolio\content\blog\knitpad-local-first.md`, front matter `title`, `description`, `date`, `topic`) using only measured numbers.

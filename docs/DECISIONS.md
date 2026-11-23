@@ -197,3 +197,50 @@ on or before 2026-11-09, see CLAUDE.md).
   versions were checked: published on or before 2026-11-09, and this is the only deprecated one.
   `npm audit` reports 13 moderate findings in total, all from this advisory and D17's. Re-check when
   Workbox releases a new version.
+
+## D19. Web app on Vercel, deployed by GitHub Actions after CI; sync server elsewhere
+
+- **Date:** 2026-11-23
+- **Decision:** Deploy `apps/web` (the static Vite PWA) to the Vercel Hobby project `knitpad`
+  (scope `jagrat-aroras-projects`, root directory `apps/web`, framework Vite, Node 24.x), now rather
+  than in M8. Production: <https://knitpad-snowy.vercel.app> (`knitpad.vercel.app` was taken).
+  `apps/sync` stays planned for Fly.io or Railway in M8: it is a long-lived WebSocket server with a
+  SQLite file on disk, which Vercel's request/response functions can't host.
+  - **Who deploys:** only GitHub Actions. The Vercel project is not connected to the Git repo, and
+    `apps/web/vercel.json` sets `git.deploymentEnabled: false` as a safety net.
+  - **Workflow:** deploy jobs live in `ci.yml` with `needs: [check, e2e, vercel-token]`. A pull request
+    gets `deploy-preview` (environment `preview`); a push to `main` gets `deploy-production`
+    (environment `production`), which then checks that the alias serves the new bundle and runs
+    `scripts/smoke-web.sh`. Each job runs `vercel pull`, `vercel build [--prod]` and
+    `vercel deploy --prebuilt [--prod]`, so the upload is built on the runner from the tested commit.
+  - **Missing token:** the `vercel-token` job outputs whether the `VERCEL_TOKEN` secret exists; without it
+    the deploy jobs are skipped and the run shows a notice, so CI stays green.
+  - **Concurrency:** runs on `main` queue instead of cancelling (a production deploy is never cut off
+    halfway), and `deploy-production` is in a `vercel-production` group. A newer push to a pull request
+    cancels the older run and its preview.
+  - **Ids:** `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` are repository variables (not secret); `.vercel/`
+    is gitignored. The CLI is pinned to `vercel@65.12.1` (published 2026-11-06) and installed with
+    `--before=2026-11-09`.
+  - **Build:** `installCommand` is `cd ../.. && npm ci`, so Vercel and the runner install the whole npm
+    workspace from the root lockfile (the web app needs `packages/shared`), exactly like CI.
+  - **Serving:** SPA fallback for extension-less paths only (missing files stay 404), immutable caching
+    for `/assets/*`, always-revalidate for the service worker, Workbox runtime and manifest, and a
+    security-header set (CSP, `Referrer-Policy: no-referrer`, `Permissions-Policy`, nosniff,
+    `X-Frame-Options`, COOP, HSTS). Details in ARCHITECTURE.md, Deployment.
+  - **Sync:** `VITE_SYNC_URL` is unset on Vercel, so the build is local-only and says so; no env vars
+    are set on the Vercel project.
+- **Alternatives:**
+  - Vercel's Git integration: simplest, but it deploys whether or not CI passed, and alongside Actions
+    every commit would deploy twice.
+  - A separate `deploy.yml` triggered by `workflow_run`: keeps CI untouched, but runs the workflow file
+    from the default branch, needs extra work to find the pull request and its head commit, and shows the
+    deploy as a separate run from the checks it depends on. `needs:` in one file is simpler and clearer.
+  - Remote builds on Vercel from Actions (`vercel deploy` without `--prebuilt`): fewer steps, but the
+    build would run on a different machine from the one CI tested on.
+  - Cloudflare Pages (named in the original M8 plan): equally suitable for a static SPA; Vercel was chosen
+    because Jagrat asked for every portfolio project to deploy on Vercel.
+  - CSP without `'unsafe-inline'` styles: stricter, but TipTap (M1) injects a `<style>` tag and the
+    collaboration caret (M2) sets `style` attributes. Inline scripts stay blocked, which is where XSS risk is.
+- **Why:** Deploying the scaffold now proves the build, the PWA and the headers on the real host long
+  before the M8 rush, and every later milestone is visible live as it lands. Gating on CI keeps a broken
+  commit from reaching production.

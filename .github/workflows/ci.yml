@@ -8,9 +8,18 @@ on:
 permissions:
   contents: read
 
+# Pull requests: a newer push cancels the older run, its preview deploy included.
+# main: runs queue instead, so a production deploy is never cancelled halfway.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Pinned under the supply-chain rule (65.12.1 was published 2026-11-06; cutoff 2026-11-09).
+  VERCEL_CLI_VERSION: 65.12.1
+  VERCEL_TELEMETRY_DISABLED: '1'
+  # The public production alias of the Vercel project `knitpad` (knitpad.vercel.app was taken).
+  PRODUCTION_URL: https://knitpad-snowy.vercel.app
 
 jobs:
   check:
@@ -51,3 +60,126 @@ jobs:
             e2e/playwright-report
             e2e/test-results
           retention-days: 7
+
+  # Secrets can't be read in a job-level `if`, so this job reports whether VERCEL_TOKEN exists.
+  # Without it the deploy jobs are skipped (CI stays green) and the run shows a notice.
+  vercel-token:
+    name: Check for the Vercel token
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - name: Look for the VERCEL_TOKEN secret
+        id: check
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -n "$VERCEL_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Vercel deploy skipped::The VERCEL_TOKEN repository secret is not set, so this run does not deploy. Add it to turn on preview and production deploys."
+          fi
+
+  # Pull request -> preview deployment of apps/web, only after every CI job passed.
+  deploy-preview:
+    name: Deploy preview to Vercel
+    needs: [check, e2e, vercel-token]
+    if: github.event_name == 'pull_request' && needs.vercel-token.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: preview
+      url: ${{ steps.deploy.outputs.url }}
+    concurrency:
+      group: vercel-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install the Vercel CLI
+        run: npm install --global --before=2026-11-09 "vercel@$VERCEL_CLI_VERSION"
+      - name: Pull preview settings and env
+        run: vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
+      - name: Build (npm ci, then vite build, per apps/web/vercel.json)
+        run: vercel build --token="$VERCEL_TOKEN"
+      - name: Deploy the prebuilt output
+        id: deploy
+        run: |
+          vercel deploy --prebuilt --json --token="$VERCEL_TOKEN" > "$RUNNER_TEMP/deploy.json"
+          url="$(jq -r '.deployment.url // .url // empty' "$RUNNER_TEMP/deploy.json")"
+          if [ -z "$url" ]; then
+            echo "::error::Could not read the deployment URL from the Vercel CLI output"
+            cat "$RUNNER_TEMP/deploy.json"
+            exit 1
+          fi
+          case "$url" in https://*) ;; *) url="https://$url" ;; esac
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview deployment: $url (Vercel Authentication protects previews)" >> "$GITHUB_STEP_SUMMARY"
+
+  # Push to main -> production deployment of apps/web, only after every CI job passed.
+  deploy-production:
+    name: Deploy production to Vercel
+    needs: [check, e2e, vercel-token]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.vercel-token.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    concurrency:
+      group: vercel-production
+      cancel-in-progress: false
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install the Vercel CLI
+        run: npm install --global --before=2026-11-09 "vercel@$VERCEL_CLI_VERSION"
+      - name: Pull production settings and env
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Build (npm ci, then vite build, per apps/web/vercel.json)
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+      - name: Deploy the prebuilt output to production
+        id: deploy
+        run: |
+          vercel deploy --prebuilt --prod --json --token="$VERCEL_TOKEN" > "$RUNNER_TEMP/deploy.json"
+          deployment="$(jq -r '.deployment.url // .url // empty' "$RUNNER_TEMP/deploy.json")"
+          if [ -z "$deployment" ]; then
+            echo "::error::Could not read the deployment URL from the Vercel CLI output"
+            cat "$RUNNER_TEMP/deploy.json"
+            exit 1
+          fi
+          # The per-deployment URL is behind Vercel Authentication; the public URL is the alias.
+          echo "url=$PRODUCTION_URL" >> "$GITHUB_OUTPUT"
+          echo "Production: $PRODUCTION_URL (deployment $deployment)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the production alias serves this build
+        run: |
+          built="$(grep -o '/assets/index-[A-Za-z0-9_-]*\.js' .vercel/output/static/index.html | head -n 1)"
+          for attempt in 1 2 3 4 5 6; do
+            live="$(curl -sS --max-time 30 "$PRODUCTION_URL/" | grep -o '/assets/index-[A-Za-z0-9_-]*\.js' | head -n 1 || true)"
+            if [ -n "$built" ] && [ "$live" = "$built" ]; then
+              echo "Production serves $built"
+              exit 0
+            fi
+            echo "Attempt $attempt: production serves '${live}', this build is '${built}'"
+            sleep 10
+          done
+          echo "::error::$PRODUCTION_URL does not serve this build"
+          exit 1
+      - name: Smoke-check production (page, SPA fallback, service worker, headers)
+        run: bash scripts/smoke-web.sh "$PRODUCTION_URL"

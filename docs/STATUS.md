@@ -1,14 +1,15 @@
 # Status
 
 **Current milestone:** M1 (local-only editor, IndexedDB persistence, offline PWA). M0 is complete.
+**Live:** https://knitpad-snowy.vercel.app (Vercel project `knitpad`): the M0 scaffold, local-only.
 
-## Last session (2026-11-23): M0 setup
+## Last session (2026-11-23): CD to Vercel (D19)
 
-- Monorepo scaffolded: `apps/web`, `apps/sync`, `packages/shared`, `e2e`; all M1–M2 dependencies installed
-  under the 14-day rule (cutoff 2026-11-09); exact versions; lockfile committed.
-- Smoke tests: Yjs convergence, shared doc names and permissions, sync config and `/health`, app shell,
-  Playwright shell + manifest + sync health. CI (`npm run check` + e2e job) is green on GitHub.
-- Docs written: README, CLAUDE.md, PLAN, ARCHITECTURE, DECISIONS (D1–D18).
+- `apps/web` deploys to Vercel from GitHub Actions only after `check` and `e2e` pass: pull request →
+  preview, `main` → production, then `scripts/smoke-web.sh`. The Vercel project isn't connected to Git.
+- `apps/web/vercel.json`: SPA fallback, cache headers (service worker files revalidate, hashed assets are
+  immutable), CSP and other security headers. The start page says "in development" and that sync isn't
+  available yet. `apps/sync` stays off Vercel (WebSockets, SQLite): Fly.io or Railway in M8.
 
 ## Next task (exact)
 
@@ -18,23 +19,22 @@ write, destroy, reopen and same state. Install `@vite-pwa/assets-generator` (dev
 
 ## Open issues
 
-- `npm audit`: 13 moderate findings, all dev or build-time only: `minimatch` via ESLint tooling (D17) and
-  deprecated `glob@11` via workbox-build (D18). Upgrade `eslint` to ≥ 10.15.0 and `typescript-eslint` to
-  ≥ 8.73.0 once they are 14 days old (after 2026-11-27 and 2026-11-30).
-- `apps/sync/Dockerfile` is untested (no Docker yet); verify in M8.
-- PWA icons are SVG only; PNG icons for full installability come in M1.
-- On Windows, Playwright's teardown kills the web servers and npm prints "Lifecycle script failed" after
-  the tests pass. Harmless; the exit code is 0.
+- `npm audit`: 13 moderate, dev or build-time only (D17 minimatch, D18 glob@11). Upgrade `eslint` to
+  ≥ 10.15.0 and `typescript-eslint` to ≥ 8.73.0 once 14 days old (after 2026-11-27 and 2026-11-30).
+- `apps/sync/Dockerfile` is untested (no Docker yet); verify in M8. PWA icons are SVG only until M1.
+- The deployment serves source maps (`build.sourcemap: true`), so the web app's source is public.
+- Windows: Playwright's teardown prints "Lifecycle script failed" after passing tests. Harmless (exit 0).
 
 ## Last verified (2026-11-23)
 
-- Fresh clone in `C:\Users\hp\Downloads\knitpad`: `npm ci`, then `npm run check:all` (format, lint,
-  typecheck, 27 unit tests, build, 3 Playwright tests): all passing.
-- GitHub Actions run 45160205477 (Node 24.22.1, npm 11.19.1): both jobs green.
+- Local: `npm run check:all` from a fresh clone (M0); this session, web tests, typecheck, lint, Prettier.
+- Production (first deploy, remote Vercel build): `bash scripts/smoke-web.sh https://knitpad-snowy.vercel.app`
+  passes all 24 checks; in Chromium the service worker controls the page, the shell reloads offline, and
+  there are no CSP errors. Per-deployment URLs return 302 (Vercel Authentication); production is public.
+- GitHub Actions: CI on this session's push to be recorded here once it has run.
 
 ## Jagrat must do or decide
 
-- Nothing blocks M1–M3. Docker Desktop is needed only in M8 (deploy image).
+- Create a Vercel token and add it as the `VERCEL_TOKEN` repo secret, which turns on preview and production deploys.
 - Before M4: pick the identity provider (GitHub OAuth app vs latchkey OIDC; ARCHITECTURE open question 1).
-- Before M8: choose and sign up for hosting (Fly.io or Railway for sync; Cloudflare Pages or Vercel for web)
-  and generate a production `JWT_SECRET`.
+- Before M8: install Docker Desktop, choose sync hosting (Fly.io or Railway), generate a production `JWT_SECRET`.

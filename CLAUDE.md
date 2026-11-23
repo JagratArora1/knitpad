@@ -47,6 +47,7 @@ apps/web/            React 19 + Vite 8 PWA
   src/lib/             local-store/ (y-indexeddb), sync/ (Hocuspocus provider), crdt/ helpers
   src/test/            Vitest setup and Yjs test helpers (exchangeUpdates, docWithClientId)
   vite.config.ts       React, Tailwind 4, vite-plugin-pwa (manifest, Workbox)
+  vercel.json          Vercel build, SPA fallback, cache headers, security headers (CSP)
 apps/sync/           Hocuspocus 4 sync server, run as TypeScript by Node 24 (no build step)
   src/index.ts         entry: config, logger, start, signal handling
   src/server.ts        createSyncServer(): Hocuspocus + GET /health + JSON 404
@@ -58,6 +59,7 @@ packages/shared/     isomorphic code used by both apps (no DOM, no Node types)
   src/permissions.ts   roles, actions, can(), isReadOnly(), share-link roles
   src/schema.ts        Y.Doc root field names and plain-data types
 e2e/                 Playwright; config starts the sync server (port 1235) and the web build (port 4173)
+scripts/smoke-web.sh checks a deployed web URL (CI runs it after each production deploy)
 docs/                PLAN, ARCHITECTURE, DECISIONS, STATUS
 ```
 
@@ -84,6 +86,34 @@ All from the repo root. Node 24.22.1 (`.nvmrc`), npm 12.
 
 Environment: copy `.env.example` to `.env` at the repo root; both apps read it. Only `VITE_*` variables reach the browser.
 ESLint is slow on this machine (typed rules over the whole repo): allow a few minutes.
+
+## Deployment
+
+Only `apps/web` runs on Vercel (project `knitpad`, scope `jagrat-aroras-projects`, root directory `apps/web`):
+<https://knitpad-snowy.vercel.app>. `apps/sync` can't run on Vercel (WebSockets, SQLite on disk); it goes to
+Fly.io or Railway in M8. Design and reasons: ARCHITECTURE.md, Deployment, and D19.
+
+- **Flow:** push to `main` → CI (`check` + `e2e`) → `deploy-production` → alias and smoke check.
+  Pull request → CI → `deploy-preview` (behind Vercel Authentication). The Vercel project is not connected
+  to Git, so pushing never deploys by itself. Both deploy jobs skip with a notice until the
+  `VERCEL_TOKEN` repo secret exists.
+- **Ids:** `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` are GitHub repo variables; locally they are in
+  `.vercel/project.json` (gitignored, created by `vercel link`). The token is only ever a repo secret.
+- **Manual deploy** (needs Jagrat's go-ahead, Hard rule 4; e.g. if Actions is down), from the repo root:
+  `npx --yes --before=2026-11-09 vercel@65.12.1 link --yes --project knitpad --scope jagrat-aroras-projects`
+  once, then `npx --yes --before=2026-11-09 vercel@65.12.1 deploy --prod --scope jagrat-aroras-projects`
+  (remote build), then `bash scripts/smoke-web.sh https://knitpad-snowy.vercel.app`.
+- **`vercel link` side effects:** it writes a `.env.local` holding a short-lived OIDC token at the repo root
+  and appends `.vercel` and `.env*` to `.gitignore`. Delete that `.env.local` (Vite reads root env files) and
+  revert the `.gitignore` lines (`.env*` would hide `.env.example`).
+- **Env vars:** `VITE_*` values are baked into the bundle at build time. Every `VITE_*` variable in
+  `.env.example` is either set in Vercel (`vercel env add <NAME> <environment>`) or deliberately unset and
+  noted in ARCHITECTURE, Deployment. `VITE_SYNC_URL` stays unset (local-only) until the sync server is live.
+  Server variables (`JWT_SECRET`, `SQLITE_PATH`, …) never go to Vercel.
+- **Headers:** a new origin the browser must reach (sync `wss://`, a model host) needs the CSP in
+  `apps/web/vercel.json` updated in the same change; a new fixed-name public file that must not be cached
+  needs a `Cache-Control` rule. Re-run `scripts/smoke-web.sh` against the deployment.
+- **CLI version:** `VERCEL_CLI_VERSION` in `ci.yml`; bump it deliberately under the 14-day rule.
 
 ## Coding conventions
 
