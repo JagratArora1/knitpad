@@ -5,7 +5,7 @@ import { StorageWarning } from '../features/pwa/storage-warning.tsx';
 import { LocalStoreProvider } from '../lib/local-store/index.ts';
 
 export function RootLayout() {
-  const { localStore, storageHealth, syncStatus } = useRouteContext({ from: '__root__' });
+  const { localStore, storageHealth, sync } = useRouteContext({ from: '__root__' });
   return (
     <LocalStoreProvider store={localStore}>
       <div className="kp-backdrop min-h-dvh text-ink">
@@ -26,7 +26,7 @@ export function RootLayout() {
                 knitpad
               </Link>
             </nav>
-            <OnlineStatus sync={syncStatus} />
+            <OnlineStatus sync={sync?.status ?? null} />
           </div>
         </header>
         <StorageWarning health={storageHealth} />

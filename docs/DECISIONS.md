@@ -474,3 +474,18 @@ on or before 2026-11-09, see CLAUDE.md).
 - **Checked live on 2026-12-01:** two Playwright browser contexts against a real sync server: a note
   created and typed in one appeared, with its title (the workspace index syncs too), in the other,
   and a reply typed there came back. The automated two-context e2e is M2's eighth task.
+
+## D36. Presence: a local identity, labelled carets and an avatar stack (M2)
+
+- **Date:** 2026-12-01
+- **Decision:** Until accounts (M4), each browser has an identity in `localStorage`
+  (`knitpad:identity`): its stable dev user id, a friendly name ("Jade Heron") and one of eight
+  palette colours, each at least 4.5:1 against white text. The sync client sets it as the
+  awareness `user` field of every provider and exposes each open doc's awareness. The editor adds
+  `CollaborationCaret` only while the note syncs, with a custom caret (a bar in the person's colour
+  and a name tag built with `textContent`, since names come from other clients); the avatar stack
+  lists the other people once each (tabs of one person collapse, malformed states and non-hex
+  colours are dropped, names capped at 80) with labelled avatars and a polite live region.
+- **Checked live on 2026-12-01:** with two browser sessions on one note, each showed the other's
+  avatar and named caret while typing (screenshot reviewed). Awareness is never persisted and never
+  trusted for permissions.

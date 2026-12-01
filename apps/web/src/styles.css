@@ -203,6 +203,29 @@
     color: var(--kp-muted);
   }
 
+  /* Other people's carets (CollaborationCaret, M2): a bar in their colour with a name tag. */
+  .kp-caret {
+    position: relative;
+    margin-inline: -1px;
+    border-left: 2px solid var(--kp-caret);
+    pointer-events: none;
+    word-break: normal;
+  }
+  .kp-caret-label {
+    position: absolute;
+    top: -1.45em;
+    left: -2px;
+    padding: 2px 6px;
+    border-radius: 6px 6px 6px 0;
+    background: var(--kp-caret);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    user-select: none;
+  }
+
   /* The knit mark on the start page: three yarn strokes that draw in, then breathe. */
   .kp-knit path {
     stroke-dasharray: 120;

@@ -1,6 +1,8 @@
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { parseDocName } from '@knitpad/shared';
+import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
+import type { Identity } from './identity.ts';
 
 /** The shared socket's state, for the header's status pill. */
 export type SyncStatus = 'connecting' | 'connected' | 'disconnected';
@@ -11,10 +13,17 @@ export interface SyncStatusSource {
   readonly getSnapshot: () => SyncStatus;
 }
 
+/** Each open doc's awareness (presence), once it is syncing; notifies when docs attach or detach. */
+export interface AwarenessSource {
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly get: (name: string) => Awareness | null;
+}
+
 export interface SyncClient {
   /** Starts syncing `doc` under `name`; returns a function that stops it. */
   readonly attach: (name: string, doc: Y.Doc) => () => void;
   readonly status: SyncStatusSource;
+  readonly awareness: AwarenessSource;
   readonly destroy: () => void;
 }
 
@@ -26,7 +35,17 @@ export type TokenGetter = (workspaceId: string) => Promise<string>;
  * open document, attached by the LocalStore after IndexedDB has loaded the doc (ARCHITECTURE,
  * Connect, authenticate, sync). The socket opens on the first attach.
  */
-export function createSyncClient(options: { url: string; getToken: TokenGetter }): SyncClient {
+export function createSyncClient(options: {
+  url: string;
+  getToken: TokenGetter;
+  /** Shown to other people in the doc (presence). */
+  identity: Identity;
+}): SyncClient {
+  const providers = new Map<string, HocuspocusProvider>();
+  const awarenessListeners = new Set<() => void>();
+  const awarenessChanged = (): void => {
+    for (const listener of awarenessListeners) listener();
+  };
   let socket: HocuspocusProviderWebsocket | null = null;
   let status: SyncStatus = 'disconnected';
   const listeners = new Set<() => void>();
@@ -57,7 +76,21 @@ export function createSyncClient(options: { url: string; getToken: TokenGetter }
         token: () => options.getToken(parsed.workspaceId),
       });
       provider.attach();
-      return () => provider.destroy();
+      provider.setAwarenessField('user', options.identity);
+      providers.set(name, provider);
+      awarenessChanged();
+      return () => {
+        if (providers.get(name) === provider) providers.delete(name);
+        provider.destroy();
+        awarenessChanged();
+      };
+    },
+    awareness: {
+      subscribe: (listener) => {
+        awarenessListeners.add(listener);
+        return () => awarenessListeners.delete(listener);
+      },
+      get: (name) => providers.get(name)?.awareness ?? null,
     },
     status: {
       subscribe: (listener) => {

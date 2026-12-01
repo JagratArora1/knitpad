@@ -129,7 +129,9 @@ describe('sync client', () => {
     const client = createSyncClient({
       url: 'ws://localhost:1',
       getToken: () => Promise.resolve(''),
+      identity: { id: 'dev-1', name: 'Jade Heron', color: '#047857' },
     });
+    expect(client.awareness.get('ws/workspace-01/note/note-0001')).toBeNull();
     expect(() => client.attach('not-a-doc', {} as never)).toThrow('not a syncable doc name');
     expect(client.status.getSnapshot()).toBe('disconnected');
     client.destroy();

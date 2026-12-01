@@ -1,5 +1,7 @@
 import { EditorContent, useEditor } from '@tiptap/react';
+import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
+import { PeopleInNote } from './people-in-note.tsx';
 import { noteExtensions } from './extensions.ts';
 import { FormattingToolbar } from './formatting-toolbar.tsx';
 import { TitleField } from './title-field.tsx';
@@ -12,14 +14,17 @@ export function NoteEditor({
   note,
   workspace,
   noteId,
+  awareness = null,
 }: {
   note: Y.Doc;
   workspace: Y.Doc;
   noteId: string;
+  /** The note's presence channel while it syncs (M2); null when local-only. */
+  awareness?: Awareness | null;
 }) {
   const editor = useEditor(
     {
-      extensions: noteExtensions(note),
+      extensions: noteExtensions(note, awareness),
       editorProps: {
         attributes: {
           id: 'note-content',
@@ -30,11 +35,12 @@ export function NoteEditor({
         },
       },
     },
-    [note],
+    [note, awareness],
   );
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
+      <PeopleInNote awareness={awareness} />
       <TitleField
         note={note}
         workspace={workspace}

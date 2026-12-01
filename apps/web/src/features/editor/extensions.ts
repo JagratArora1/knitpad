@@ -1,8 +1,10 @@
 import { NOTE_FIELDS } from '@knitpad/shared';
 import type { Extensions } from '@tiptap/core';
 import Collaboration from '@tiptap/extension-collaboration';
+import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import { Placeholder } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
+import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
 
 export const EDITOR_PLACEHOLDER = 'Start writing…';
@@ -15,10 +17,36 @@ export const EDITOR_PLACEHOLDER = 'Start writing…';
  *   compatible with @tiptap/extension-undo-redo" when StarterKit's history is left on (D23).
  * - Headings 2 and 3 only: the page's level-1 heading is the note title.
  */
-export function noteExtensions(doc: Y.Doc): Extensions {
-  return [
+export function noteExtensions(doc: Y.Doc, awareness: Awareness | null = null): Extensions {
+  const extensions: Extensions = [
     StarterKit.configure({ undoRedo: false, heading: { levels: [2, 3] } }),
     Collaboration.configure({ document: doc, field: NOTE_FIELDS.content }),
     Placeholder.configure({ placeholder: EDITOR_PLACEHOLDER }),
   ];
+  if (awareness !== null) {
+    // Other people's carets and selections, labelled with their names (M2, D36).
+    extensions.push(
+      CollaborationCaret.configure({
+        provider: { awareness },
+        user: (awareness.getLocalState()?.['user'] as Record<string, unknown> | undefined) ?? {},
+        render: renderCaret,
+      }),
+    );
+  }
+  return extensions;
+}
+
+/** A remote caret: a thin bar in the person's colour with a name tag above it. */
+function renderCaret(user: Record<string, unknown>): HTMLElement {
+  const color = typeof user['color'] === 'string' ? user['color'] : '#57534e';
+  const name = typeof user['name'] === 'string' ? user['name'].slice(0, 80) : 'Someone';
+  const caret = document.createElement('span');
+  caret.className = 'kp-caret';
+  caret.style.setProperty('--kp-caret', color);
+  const label = document.createElement('span');
+  label.className = 'kp-caret-label';
+  // textContent, never innerHTML: the name comes from another client and is untrusted.
+  label.textContent = name;
+  caret.append(label);
+  return caret;
 }

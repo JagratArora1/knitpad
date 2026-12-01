@@ -18,10 +18,9 @@
 
 ## Next task (exact)
 
-M2, sixth box: presence. A local identity (random name and colour in `localStorage` until M4), the
-`CollaborationCaret` extension with name labels, and an accessible avatar stack of the people in a note.
-Done this session: document store (D31), connect-token auth (D32), `/dev/token` (D33), origin check and
-message cap (D34), and the web sync client (D35), checked live with two browser sessions.
+M2, seventh box: an integration test in Vitest (Node 24's global WebSocket) where two providers converge
+through a real server on port 0 and awareness reaches the other side. Then the two-context e2e (eighth) and
+the latency benchmark (ninth). Done this session: tasks 1 to 6 of M2 (D31 to D36), each checked live.
 
 ## Open issues
 

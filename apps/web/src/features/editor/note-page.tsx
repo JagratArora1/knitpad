@@ -1,9 +1,10 @@
 import { ensureNoteMeta, type DocEntry } from '@knitpad/shared';
-import { useParams } from '@tanstack/react-router';
+import { useParams, useRouteContext } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import type * as Y from 'yjs';
 import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
+import { useDocAwareness } from '../../lib/sync/presence.ts';
 import { noteDocName, workspaceDocName } from '../workspace/default-workspace.ts';
 import { useWorkspaceEntries } from '../workspace/use-workspace-entries.ts';
 import { NoteEditor } from './note-editor.tsx';
@@ -41,7 +42,10 @@ function OpenNote({
   workspaceId: string;
   entry: DocEntry;
 }) {
-  const note = useYDoc(noteDocName(workspaceId, entry.id));
+  const noteName = noteDocName(workspaceId, entry.id);
+  const note = useYDoc(noteName);
+  const { sync } = useRouteContext({ from: '__root__' });
+  const awareness = useDocAwareness(sync, noteName);
   const ready = note.status === 'ready' ? note.doc : null;
   const { title, createdAt } = entry;
 
@@ -63,7 +67,13 @@ function OpenNote({
       {ready === null ? (
         <Loading />
       ) : (
-        <NoteEditor key={entry.id} note={ready} workspace={workspace} noteId={entry.id} />
+        <NoteEditor
+          key={entry.id}
+          note={ready}
+          workspace={workspace}
+          noteId={entry.id}
+          awareness={awareness}
+        />
       )}
     </article>
   );
