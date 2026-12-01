@@ -1,16 +1,21 @@
+import { ensureNoteMeta, type DocEntry } from '@knitpad/shared';
 import { useParams } from '@tanstack/react-router';
+import { useEffect } from 'react';
+import type * as Y from 'yjs';
+import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
-import { workspaceDocName } from '../workspace/default-workspace.ts';
+import { noteDocName, workspaceDocName } from '../workspace/default-workspace.ts';
 import { useWorkspaceEntries } from '../workspace/use-workspace-entries.ts';
+import { NoteEditor } from './note-editor.tsx';
 
-/** One note: its title and (from the next task) its editor. */
+/** The note route: finds the note in the workspace index, then opens its doc. */
 export function NotePage() {
   const { workspaceId, docId } = useParams({ from: '/w/$workspaceId/n/$docId' });
   const workspace = useYDoc(workspaceDocName(workspaceId));
   const ready = workspace.status === 'ready' ? workspace.doc : null;
   const entry = useWorkspaceEntries(ready).find((item) => item.id === docId);
 
-  if (ready === null) return null;
+  if (ready === null) return <Loading />;
   if (entry === undefined) {
     return (
       <section aria-labelledby="note-missing-title" className="space-y-2">
@@ -23,11 +28,50 @@ export function NotePage() {
       </section>
     );
   }
+  return <OpenNote workspace={ready} workspaceId={workspaceId} entry={entry} />;
+}
+
+function OpenNote({
+  workspace,
+  workspaceId,
+  entry,
+}: {
+  workspace: Y.Doc;
+  workspaceId: string;
+  entry: DocEntry;
+}) {
+  const note = useYDoc(noteDocName(workspaceId, entry.id));
+  const ready = note.status === 'ready' ? note.doc : null;
+  const { title, createdAt } = entry;
+
+  useEffect(() => {
+    if (ready !== null) ensureNoteMeta(ready, { title, createdAt }, LOCAL_ORIGIN);
+  }, [ready, title, createdAt]);
+
   return (
     <article aria-labelledby="note-title" className="space-y-4">
-      <h1 id="note-title" className="text-2xl font-bold tracking-tight">
-        {entry.title === '' ? 'Untitled' : entry.title}
+      {/* The visible title is an input; this heading gives the page its level-1 heading. */}
+      <h1 id="note-title" className="sr-only">
+        {title === '' ? 'Untitled' : title}
       </h1>
+      {note.status === 'error' && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+          This note couldn&apos;t be opened on this device.
+        </p>
+      )}
+      {ready === null ? (
+        <Loading />
+      ) : (
+        <NoteEditor key={entry.id} note={ready} workspace={workspace} noteId={entry.id} />
+      )}
     </article>
+  );
+}
+
+function Loading() {
+  return (
+    <p role="status" className="text-sm text-stone-600 dark:text-stone-400">
+      Opening…
+    </p>
   );
 }

@@ -279,3 +279,21 @@ on or before 2026-11-09, see CLAUDE.md).
     StrictMode remounts and quick switches between notes reuse one Y.Doc and IndexedDB connection.
   - The LocalStore reaches components through router context and `LocalStoreProvider`, so tests run
     the real routes on `memoryPersistence`, which is also the in-memory fallback of a later M1 task.
+
+## D23. The note editor: Collaboration's undo, headings 2 and 3, an ARIA toolbar (M1)
+
+- **Date:** 2026-12-01
+- **Decision:** StarterKit runs with `undoRedo: false`. Verified in the installed
+  `@tiptap/extension-collaboration@3.33.0` (`dist/index.js`, `onCreate`): it warns that it "comes
+  with its own history support and is not compatible with @tiptap/extension-undo-redo" when an
+  extension named `undoRedo` is present, and it supplies `undo`/`redo` commands and the Mod-Z,
+  Mod-Y and Shift-Mod-Z shortcuts through y-prosemirror's Yjs UndoManager (per-user undo is
+  tested in M5).
+- Headings are limited to levels 2 and 3, because the page's level-1 heading is the note title.
+  The title is an input (`meta.title`, last writer wins, stored as typed) mirrored trimmed into the
+  workspace index for the sidebar; a visually hidden `h1` names the page.
+- The formatting toolbar follows the WAI-ARIA toolbar pattern: one tab stop, arrow keys, Home and
+  End move between buttons; toggles use `aria-pressed`; unavailable actions use `aria-disabled`
+  (not `disabled`) so arrow keys can still reach them.
+- Editor typography is hand-written CSS for `.note-content` rather than a typography plugin, to
+  avoid a new dependency for a handful of rules.
