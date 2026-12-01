@@ -19,7 +19,7 @@ export function UpdatePrompt({
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-10 max-w-sm space-y-3 rounded-lg border border-stone-300 bg-white p-4 text-sm text-stone-900 shadow-lg dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+      className="kp-enter fixed bottom-5 right-5 z-40 max-w-sm space-y-3 rounded-2xl border border-line bg-surface/95 p-4 text-sm text-ink shadow-lift backdrop-blur-xl"
     >
       <p>
         {needRefresh
@@ -31,7 +31,7 @@ export function UpdatePrompt({
           <button
             type="button"
             onClick={onUpdate}
-            className="rounded-md bg-amber-300 px-3 py-1.5 font-medium text-stone-950 hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            className="kp-press rounded-xl bg-accent px-3.5 py-2 font-semibold text-on-accent shadow-soft hover:shadow-lift"
           >
             Reload to update
           </button>
@@ -39,7 +39,7 @@ export function UpdatePrompt({
         <button
           type="button"
           onClick={onDismiss}
-          className="rounded-md px-3 py-1.5 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-amber-500 dark:hover:bg-stone-800"
+          className="kp-press rounded-xl px-3.5 py-2 font-medium text-muted hover:bg-raised hover:text-ink"
         >
           {needRefresh ? 'Later' : 'OK'}
         </button>

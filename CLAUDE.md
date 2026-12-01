@@ -147,6 +147,22 @@ Fly.io or Railway in M8. Design and reasons: ARCHITECTURE.md, Deployment, and D1
 - Restoring history is a forward edit, never a rewind (ARCHITECTURE, Restore a version).
 - Every new operation on shared data gets a convergence test (two or three replicas, concurrent edits, `exchangeUpdates`).
 
+**Design and motion (Jagrat, 2026-12-01: "UI wise this project must stand out with clean aesthetic and cool transitions"; D28)**
+
+- Look: a calm, premium writing tool. Warm neutral canvas, ink text, one accent (yarn amber from the
+  logo), soft depth (one shadow scale), rounded-2xl surfaces, generous whitespace. Light and dark are
+  both first-class (`prefers-color-scheme`).
+- Type: Geist Variable for interface and body; Fraunces Variable only for display (start-page headline,
+  note titles). No third typeface.
+- Colours, radii, shadows, easing and durations come from the tokens in `apps/web/src/styles.css`
+  (`@theme`). Never hard-code a one-off colour; keep WCAG AA contrast in both themes.
+- Motion explains change, never decorates idly: route changes use View Transitions
+  (`defaultViewTransition` in the router; the note panel has its own transition name), new list items
+  enter with `@starting-style`, buttons have hover and press states, toasts slide in. Durations
+  150–400 ms with the `--ease-out` curve. Everything is off under `prefers-reduced-motion: reduce`.
+- Every new screen (board, share dialog, history, search) reuses these tokens and patterns; check it
+  in a desktop and a phone screenshot before committing.
+
 **Sync server (apps/sync)**
 
 - All configuration goes through `config.ts` (zod). Add every new variable to `.env.example` with a comment.

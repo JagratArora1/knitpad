@@ -202,17 +202,18 @@ like any other edit, other users see it, and the restoring user can undo it.
 
 ## Failure handling
 
-| Failure                                     | Behaviour                                                                                                                                                                       |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Network drops                               | Editing continues; IndexedDB persists. Status shows "Offline, N changes not synced" (M3). The provider reconnects with backoff.                                                 |
-| Sync server restarts                        | Clients reconnect and re-run sync step 1/2; nothing is lost because both sides keep full state. Pending debounced stores are flushed on graceful shutdown (`server.destroy()`). |
-| Server crashes before a debounced store     | Up to `maxDebounce` (10 s) of server-side state may be missing, but every client that made those edits still has them and re-sends them on reconnect.                           |
-| IndexedDB unavailable (private mode, quota) | Fall back to in-memory docs with a visible warning (M1). Request `navigator.storage.persist()` on first edit.                                                                   |
-| Token expired mid-session                   | Provider token getter fetches a fresh token; on failure, show "Sign in to keep syncing" while local editing continues.                                                          |
-| Viewer tries to write                       | Server drops the update (read-only connection). The UI also sets the editor non-editable.                                                                                       |
-| Corrupt or hostile update                   | Wrap `applyUpdate` on the server in try/catch, close that connection, log the doc name (never the payload). Cap message size with `websocketOptions.maxPayload` (M2).           |
-| Column deleted while a card moves into it   | Card renders in the first column with a "recovered" marker (see Data model).                                                                                                    |
-| Divergent schema versions                   | `meta.schemaVersion` checked on open; older clients open newer docs read-only with an "update the app" banner (M5+).                                                            |
+| Failure                                     | Behaviour                                                                                                                                                                                                              |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Network drops                               | Editing continues; IndexedDB persists. Status shows "Offline, N changes not synced" (M3). The provider reconnects with backoff.                                                                                        |
+| Sync server restarts                        | Clients reconnect and re-run sync step 1/2; nothing is lost because both sides keep full state. Pending debounced stores are flushed on graceful shutdown (`server.destroy()`).                                        |
+| Server crashes before a debounced store     | Up to `maxDebounce` (10 s) of server-side state may be missing, but every client that made those edits still has them and re-sends them on reconnect.                                                                  |
+| IndexedDB unavailable (private mode, quota) | Fall back to in-memory docs with a visible warning (M1). Request `navigator.storage.persist()` on first edit.                                                                                                          |
+| Tab closed mid-keystroke                    | IndexedDB writes each update asynchronously; an abrupt close or reload within milliseconds of the last keystroke can drop it. A pause before closing loses nothing. Once synced (M2), the server also holds the edits. |
+| Token expired mid-session                   | Provider token getter fetches a fresh token; on failure, show "Sign in to keep syncing" while local editing continues.                                                                                                 |
+| Viewer tries to write                       | Server drops the update (read-only connection). The UI also sets the editor non-editable.                                                                                                                              |
+| Corrupt or hostile update                   | Wrap `applyUpdate` on the server in try/catch, close that connection, log the doc name (never the payload). Cap message size with `websocketOptions.maxPayload` (M2).                                                  |
+| Column deleted while a card moves into it   | Card renders in the first column with a "recovered" marker (see Data model).                                                                                                                                           |
+| Divergent schema versions                   | `meta.schemaVersion` checked on open; older clients open newer docs read-only with an "update the app" banner (M5+).                                                                                                   |
 
 ## Security and threat model
 

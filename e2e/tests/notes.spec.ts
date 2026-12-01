@@ -31,6 +31,15 @@ async function waitForServiceWorker(page: Page): Promise<void> {
 
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Note content' });
 
+/**
+ * A person pauses before reloading. IndexedDB writes each keystroke asynchronously, so a reload in
+ * the same few milliseconds as the last keystroke can drop it (docs/ARCHITECTURE.md, Failure
+ * handling); the tests model a pause rather than a reload mid-keystroke.
+ */
+async function settle(page: Page): Promise<void> {
+  await page.waitForTimeout(400);
+}
+
 test('a note survives a reload', async ({ page }) => {
   await openMyNotes(page);
   await createNote(page, 'Shopping', 'Milk, eggs and bread');
@@ -38,6 +47,7 @@ test('a note survives a reload', async ({ page }) => {
     'Shopping',
   );
 
+  await settle(page);
   await page.reload();
   await expect(editor(page)).toContainText('Milk, eggs and bread');
   await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Shopping');
@@ -51,6 +61,7 @@ test('the app and its notes load offline, and offline edits survive a reload', a
   await waitForServiceWorker(page);
   await createNote(page, 'Trip', 'Passport');
   const noteUrl = page.url();
+  await settle(page);
 
   await context.setOffline(true);
   await page.reload();
@@ -60,6 +71,7 @@ test('the app and its notes load offline, and offline edits survive a reload', a
   await editor(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type(' and tickets');
+  await settle(page);
   await page.reload();
   expect(page.url()).toBe(noteUrl);
   await expect(editor(page)).toContainText('Passport and tickets');

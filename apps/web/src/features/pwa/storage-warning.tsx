@@ -11,9 +11,9 @@ export function StorageWarning({ health }: { health: StorageHealth }) {
   return (
     <div
       role="alert"
-      className="border-b border-amber-400 bg-amber-100 px-4 py-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+      className="kp-enter border-b border-accent/40 bg-accent-soft px-4 py-3 text-sm text-ink"
     >
-      <p className="mx-auto max-w-5xl">
+      <p className="mx-auto max-w-6xl sm:px-2">
         This browser isn&apos;t letting knitpad save notes on this device (private browsing or full
         storage). You can keep writing, but notes from now on are lost when you close this tab.
       </p>

@@ -61,7 +61,7 @@ export function TitleField({
         renameDocEntry(workspace, noteId, event.target.value, LOCAL_ORIGIN);
       }}
       onKeyDown={onKeyDown}
-      className="w-full rounded-md bg-transparent px-1 py-1 text-3xl font-bold tracking-tight placeholder:text-stone-400 focus-visible:outline-2 focus-visible:outline-amber-500 dark:placeholder:text-stone-500"
+      className="w-full rounded-xl bg-transparent px-1 py-1 font-display text-4xl font-semibold tracking-tight text-ink placeholder:text-muted/60 sm:text-5xl"
     />
   );
 }

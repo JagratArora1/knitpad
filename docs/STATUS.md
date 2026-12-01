@@ -1,9 +1,9 @@
 # Status
 
-**Current milestone:** M2 (sync server, live collaboration, presence and cursors). M0 and M1 are complete.
+**Current milestone:** M2 (sync server, live collaboration, presence and cursors). M0, M1 and the design pass (D28) are complete.
 **Live:** https://knitpad.jagratarora.com (also knitpad-snowy.vercel.app), deployed by CI after every green push to `main`.
 
-## Last session (2026-12-01): M1, the local-only editor
+## Last session (2026-12-01): M1, the local-only editor, and the design pass
 
 - `lib/local-store`: `openDoc(name)` on y-indexeddb, reference-counted, closed 2 s after the last view
   (StrictMode-safe); `useYDoc`; `durablePersistence` falls back to memory (missing, failing or hung
@@ -13,6 +13,7 @@
   `/w/$workspaceId/n/$docId` note page (D22). Editor: TipTap with Collaboration, `undoRedo: false`
   (verified in its source, D23), an ARIA toolbar, a title that is focused on new notes.
 - PWA: PNG icons from `npm run icons -w @knitpad/web`, update prompt, online indicator (D24).
+- Design pass (D28): tokens, Geist and Fraunces, View Transitions, light and dark, reviewed in screenshots.
 - E2E: reload, offline reload, keyboard-only and axe (D26). ESLint 10.15 (D20). `VERCEL_TOKEN` set: CD runs.
 
 ## Next task (exact)

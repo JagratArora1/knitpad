@@ -26,8 +26,7 @@ export function NoteEditor({
           'aria-label': 'Note content',
           'aria-multiline': 'true',
           role: 'textbox',
-          class:
-            'note-content min-h-64 rounded-md border border-stone-200 px-4 py-3 focus:outline-2 focus:outline-amber-500 dark:border-stone-800',
+          class: 'note-content min-h-[50vh] px-1 py-2',
         },
       },
     },
@@ -35,12 +34,18 @@ export function NoteEditor({
   );
 
   return (
-    <div className="space-y-3">
+    <div className="mx-auto max-w-3xl space-y-5">
       <TitleField
         note={note}
         workspace={workspace}
         noteId={noteId}
-        onEnter={() => editor.commands.focus('start')}
+        onEnter={() => {
+          // Synchronous on purpose: TipTap's focus() waits for an animation frame, and browsers
+          // hold frames during a view transition, so typing right after Enter could land in the
+          // title. Putting the cursor at the start and focusing the view directly can't race.
+          editor.commands.setTextSelection(1);
+          editor.view.focus();
+        }}
       />
       <FormattingToolbar editor={editor} />
       <EditorContent editor={editor} />

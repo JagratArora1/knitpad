@@ -45,6 +45,17 @@ Install at start: `@vite-pwa/assets-generator` (dev).
 - Unit tests cover LocalStore reopen, workspace index operations and the in-memory fallback.
 - `npm run check:all` passes; no new axe-detectable issues on the editor route (quick check with Playwright, full audit is M7).
 
+## Design pass (between M1 and M2; D28) ✅
+
+**Goal:** the app looks and moves like a polished product, and later milestones inherit its system.
+
+Install at start: `@fontsource-variable/geist` and `@fontsource-variable/fraunces` (5.3.0).
+
+- [x] Design tokens in `styles.css` (`@theme`): canvas, surface, ink, muted, line, accent colours for light and dark; radii; shadows; `--ease-out`; durations. Geist and Fraunces wired in. Editor typography, selection and caret colours on the tokens.
+- [x] Motion: View Transitions for route changes (router `defaultViewTransition`; a named note-panel transition), `@starting-style` entry for new sidebar items and toasts, hover and press states, all disabled under reduced motion.
+- [x] Screens: header bar with the logo mark and a status pill; start page with a headline, an animated knit-line mark and an honest feature list (working now vs coming); workspace with a surface sidebar and a centred writing canvas; floating toolbar; illustrated empty state; restyled toasts and the storage warning.
+- [x] Review: desktop and 375 px screenshots in light and dark; unit and e2e tests and the axe check still pass.
+
 ## M2. Sync server, live collaboration, presence and cursors
 
 **Goal:** two browsers editing the same note see each other's changes and cursors live; the server

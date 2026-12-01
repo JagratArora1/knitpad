@@ -96,6 +96,9 @@ export function createAppRouter(
   return createRouter({
     routeTree,
     context,
+    // Route changes animate with the View Transitions API where the browser has it (D28); the CSS
+    // in styles.css turns the animation off under prefers-reduced-motion.
+    defaultViewTransition: true,
     ...(options.history ? { history: options.history } : {}),
   });
 }

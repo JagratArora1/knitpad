@@ -18,13 +18,14 @@ export function NotePage() {
   if (ready === null) return <Loading />;
   if (entry === undefined) {
     return (
-      <section aria-labelledby="note-missing-title" className="space-y-2">
-        <h1 id="note-missing-title" className="text-2xl font-bold tracking-tight">
+      <section
+        aria-labelledby="note-missing-title"
+        className="kp-enter mx-auto max-w-3xl space-y-2 py-10"
+      >
+        <h1 id="note-missing-title" className="font-display text-3xl font-semibold tracking-tight">
           Note not found
         </h1>
-        <p className="text-stone-700 dark:text-stone-300">
-          This note isn&apos;t in this workspace on this device.
-        </p>
+        <p className="text-muted">This note isn&apos;t in this workspace on this device.</p>
       </section>
     );
   }
@@ -55,7 +56,7 @@ function OpenNote({
         {title === '' ? 'Untitled' : title}
       </h1>
       {note.status === 'error' && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="mx-auto max-w-3xl text-sm text-danger">
           This note couldn&apos;t be opened on this device.
         </p>
       )}
@@ -70,7 +71,7 @@ function OpenNote({
 
 function Loading() {
   return (
-    <p role="status" className="text-sm text-stone-600 dark:text-stone-400">
+    <p role="status" className="mx-auto max-w-3xl text-sm text-muted">
       Opening…
     </p>
   );

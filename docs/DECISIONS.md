@@ -356,3 +356,20 @@ on or before 2026-11-09, see CLAUDE.md).
   CI's `PRODUCTION_URL` (the alias wait and the smoke check) uses it; `knitpad-snowy.vercel.app`
   keeps working. The CSP is same-origin, so nothing else changes until the sync server gets its own
   origin in M8.
+
+## D28. A design system and motion language before M2
+
+- **Date:** 2026-12-01
+- **Context:** Jagrat asked that knitpad "stand out with clean aesthetic and cool transitions". The M1
+  screens used ad-hoc Tailwind colours and no motion.
+- **Decision:** A design pass before M2 (PLAN "Design pass"), with the rules in CLAUDE.md, Design
+  and motion. Fonts: `@fontsource-variable/geist@5.3.0` and `@fontsource-variable/fraunces@5.3.0`
+  (OFL-1.1, published 2026-07-19, installed with `--before=2026-11-17`); self-hosted, so the CSP
+  needs no font origin and offline use keeps the fonts. Transitions use the browser's View
+  Transitions API through TanStack Router's `defaultViewTransition` and CSS `@starting-style`, so no
+  animation library is added; browsers without them simply skip the animation.
+- **Found in review:** TipTap's `focus()` waits for an animation frame, and browsers hold frames
+  during a view transition, so typing right after Enter in a new title could land in the title.
+  Enter now sets the selection and focuses the ProseMirror view synchronously.
+- **Why:** The audience is hiring managers for frontend roles at product companies; polish and
+  motion are part of the proof. Native APIs keep the bundle small and the motion easy to disable.
