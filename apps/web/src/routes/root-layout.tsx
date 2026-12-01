@@ -1,9 +1,10 @@
 import { Link, Outlet, useRouteContext } from '@tanstack/react-router';
 import { OnlineStatus } from '../features/pwa/online-status.tsx';
+import { StorageWarning } from '../features/pwa/storage-warning.tsx';
 import { LocalStoreProvider } from '../lib/local-store/index.ts';
 
 export function RootLayout() {
-  const { localStore } = useRouteContext({ from: '__root__' });
+  const { localStore, storageHealth } = useRouteContext({ from: '__root__' });
   return (
     <LocalStoreProvider store={localStore}>
       <div className="min-h-dvh bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
@@ -23,6 +24,7 @@ export function RootLayout() {
             <OnlineStatus />
           </div>
         </header>
+        <StorageWarning health={storageHealth} />
         <main id="main" className="mx-auto max-w-5xl px-4 py-10">
           <Outlet />
         </main>

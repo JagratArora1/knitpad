@@ -9,6 +9,11 @@ import {
 import { NotePage } from './features/editor/note-page.tsx';
 import { ensureDefaultWorkspaceId } from './features/workspace/default-workspace.ts';
 import { WorkspaceHome, WorkspaceLayout } from './features/workspace/workspace-layout.tsx';
+import {
+  durablePersistence,
+  PERSISTENT_HEALTH,
+  type StorageHealth,
+} from './lib/local-store/durable-persistence.ts';
 import { createLocalStore, type LocalStore } from './lib/local-store/index.ts';
 import { HomePage } from './routes/home.tsx';
 import { NotFoundPage } from './routes/not-found.tsx';
@@ -24,6 +29,8 @@ import { RootLayout } from './routes/root-layout.tsx';
  */
 export interface RouterContext {
   localStore: LocalStore;
+  /** Whether docs are kept in IndexedDB or, after a failure, only in memory. */
+  storageHealth: StorageHealth;
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -71,14 +78,24 @@ const routeTree = rootRoute.addChildren([
 export const CLOSE_DELAY_MS = 2000;
 
 export function createAppRouter(
-  options: { history?: RouterHistory; localStore?: LocalStore } = {},
+  options: { history?: RouterHistory; localStore?: LocalStore; storageHealth?: StorageHealth } = {},
 ) {
+  let context: RouterContext;
+  if (options.localStore === undefined) {
+    const durable = durablePersistence();
+    context = {
+      localStore: createLocalStore(durable.factory, { closeDelayMs: CLOSE_DELAY_MS }),
+      storageHealth: durable.health,
+    };
+  } else {
+    context = {
+      localStore: options.localStore,
+      storageHealth: options.storageHealth ?? PERSISTENT_HEALTH,
+    };
+  }
   return createRouter({
     routeTree,
-    context: {
-      localStore:
-        options.localStore ?? createLocalStore(undefined, { closeDelayMs: CLOSE_DELAY_MS }),
-    },
+    context,
     ...(options.history ? { history: options.history } : {}),
   });
 }

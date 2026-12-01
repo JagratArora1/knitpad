@@ -20,6 +20,7 @@ export function memoryPersistence(
     doc.on('update', store);
     return {
       whenSynced: Promise.resolve(),
+      origin: 'memory-persistence',
       destroy: () => {
         doc.off('update', store);
       },

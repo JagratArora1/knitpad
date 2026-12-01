@@ -10,12 +10,34 @@ export interface Persistence {
   readonly whenSynced: Promise<unknown>;
   /** Stops persisting and closes the storage. Stored data is kept. */
   destroy(): Promise<void> | void;
+  /** The transaction origin used when loading stored updates, so loading isn't taken for an edit. */
+  readonly origin?: unknown;
 }
 
 export type PersistenceFactory = (name: string, doc: Y.Doc) => Persistence;
 
-export const indexeddbPersistence: PersistenceFactory = (name, doc) =>
-  new IndexeddbPersistence(name, doc);
+export const indexeddbPersistence: PersistenceFactory = (name, doc) => {
+  const idb = new IndexeddbPersistence(name, doc);
+  let openFailed = false;
+  // y-indexeddb's own whenSynced waits for a 'synced' event that never comes when the database
+  // can't open; chaining on its open promise turns that into a rejection the caller can act on.
+  const whenSynced = idb._db.then(
+    () => idb.whenSynced,
+    (error: unknown) => {
+      openFailed = true;
+      throw error instanceof Error ? error : new Error(String(error));
+    },
+  );
+  return {
+    whenSynced,
+    origin: idb,
+    destroy: () =>
+      idb.destroy().catch((error: unknown) => {
+        // A database that never opened has nothing to close.
+        if (!openFailed) throw error;
+      }),
+  };
+};
 
 /** One caller's view of an open doc. */
 export interface DocHandle {

@@ -315,3 +315,19 @@ on or before 2026-11-09, see CLAUDE.md).
     `useSyncExternalStore` over `online`/`offline` events; M2 adds the sync connection to it.
   - `UpdatePrompt` is a plain component tested directly; only `ServiceWorkerUpdates` touches the
     virtual module, which exists in Vite builds but not in Vitest.
+
+## D25. Storage durability: in-memory fallback, a warning, and `navigator.storage.persist()` (M1)
+
+- **Date:** 2026-12-01
+- **Decision:** The app's persistence is `durablePersistence()` (`lib/local-store`), wrapping y-indexeddb:
+  - Without IndexedDB at all, docs go straight to `memoryPersistence`. If IndexedDB fails to open,
+    or hasn't opened after 10 s, that doc switches to memory. Either way `StorageHealth` reports
+    `memory` and the layout shows an alert that notes written now are lost when the tab closes.
+  - y-indexeddb's own `whenSynced` never settles when its database can't open (it waits for a
+    `synced` event); the adapter chains on its open promise instead, so the failure surfaces. Its
+    internal open chain still has no catch, so such a failure also logs an unhandled rejection in
+    the browser console; we don't patch the library for that.
+  - On the first local edit (not on loading stored state, which uses the persistence's own
+    origin), it calls `navigator.storage.persisted()` and, if needed, `persist()`, once per session.
+- **Why:** ARCHITECTURE, Failure handling, requires a visible in-memory fallback, and persistent
+  storage keeps the browser from evicting notes under storage pressure.
