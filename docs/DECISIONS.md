@@ -401,3 +401,24 @@ on or before 2026-11-09, see CLAUDE.md).
 - **Email (for D29):** Cloudflare's free Email Routing only receives mail, and its sending service
   needs the Workers Paid plan to reach arbitrary recipients (third-party reports, 2026-11), so M4
   will use a free transactional sender instead, chosen and verified then.
+
+## D31. The document store: one interface, SQLite and Postgres, `postgres@3.4.9` (M2)
+
+- **Date:** 2026-12-01
+- **Decision:** `apps/sync/src/store`: a `DocumentStore` (`fetch`, `store`, `close`) used through
+  `@hocuspocus/extension-database`, which loads a document's whole state on first open and stores
+  it debounced (2 s, at most 10 s). Implementations:
+  - SQLite on `node:sqlite` (WAL, `busy_timeout`, a `STRICT` table; creates the folder) for
+    development and tests.
+  - Postgres with `postgres@3.4.9` (published 2026-04-05, the version codewarden runs; 4.x is a new
+    major and 3.4.10 is under 14 days old). Neon's `channel_binding` URL parameter is removed,
+    because postgres.js would send it to the server; prepared statements are off on Neon's
+    pooled (`-pooler`) endpoint. The table is created if missing; a migration runner comes with the
+    M4 tables.
+- `SYNC_STORAGE=sqlite|postgres` chooses explicitly (default sqlite), so the Neon URL in a
+  developer's `.env` is never used by a local run. One shared contract suite runs against both;
+  the Postgres run needs `TEST_DATABASE_URL`, uses throwaway schemas and drops them, and passed
+  against the Neon project on 2026-12-01 (30 s per test: Neon wakes from idle and is in us-east-2).
+- `@hocuspocus/provider@4.8.0` (already used by the web app) is a dev dependency of `apps/sync`
+  for the restart test, which writes through a real client, restarts the server on the same file,
+  and reads the note back with a second client.

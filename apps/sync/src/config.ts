@@ -8,8 +8,15 @@ const EnvSchema = z.object({
   SYNC_HOST: z.string().min(1).default('127.0.0.1'),
   SYNC_PORT: z.coerce.number().int().min(0).max(65_535).default(1234),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  /** Path of the SQLite file that stores Yjs document state (used from M2). */
+  /**
+   * Where documents are stored (D30): `sqlite` (development and tests) or `postgres` (production,
+   * Neon). Explicit, so a DATABASE_URL in a developer's .env is never used by accident.
+   */
+  SYNC_STORAGE: z.enum(['sqlite', 'postgres']).default('sqlite'),
+  /** Path of the SQLite file that stores Yjs document state. */
   SQLITE_PATH: z.string().min(1).default('./data/knitpad.sqlite'),
+  /** Postgres connection URL, required when SYNC_STORAGE=postgres. */
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
   /**
    * HMAC secret for the JWTs clients present on connect (used from M2).
    * Optional in M0 so the stub can start without secrets; M2 makes it required.
@@ -23,7 +30,7 @@ export interface SyncConfig {
   host: string;
   port: number;
   logLevel: z.infer<typeof EnvSchema>['LOG_LEVEL'];
-  sqlitePath: string;
+  storage: { kind: 'sqlite'; path: string } | { kind: 'postgres'; url: string };
   jwtSecret: string | undefined;
   allowedOrigins: string[];
 }
@@ -46,10 +53,22 @@ export function loadConfig(env: Record<string, string | undefined>): SyncConfig 
     host: parsed.SYNC_HOST,
     port: parsed.SYNC_PORT,
     logLevel: parsed.LOG_LEVEL,
-    sqlitePath: parsed.SQLITE_PATH,
+    storage:
+      parsed.SYNC_STORAGE === 'postgres'
+        ? { kind: 'postgres', url: requireDatabaseUrl(parsed.DATABASE_URL) }
+        : { kind: 'sqlite', path: parsed.SQLITE_PATH },
     jwtSecret: parsed.JWT_SECRET,
     allowedOrigins: parsed.ALLOWED_ORIGINS.split(',')
       .map((origin) => origin.trim())
       .filter((origin) => origin.length > 0),
   };
+}
+
+function requireDatabaseUrl(url: string | undefined): string {
+  if (url === undefined) {
+    throw new ConfigError(
+      'invalid sync server configuration: DATABASE_URL is required when SYNC_STORAGE=postgres',
+    );
+  }
+  return url;
 }

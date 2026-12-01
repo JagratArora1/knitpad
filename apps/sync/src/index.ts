@@ -1,13 +1,15 @@
 import { loadConfig } from './config.ts';
 import { createLogger } from './logger.ts';
 import { createSyncServer } from './server.ts';
+import { openDocumentStore } from './store/open-store.ts';
 
 const config = loadConfig(process.env);
 const logger = createLogger(config);
-const sync = createSyncServer(config, logger);
+const store = await openDocumentStore(config.storage);
+const sync = createSyncServer(config, logger, store);
 
 const { port } = await sync.start();
-logger.info({ host: config.host, port }, 'sync server listening');
+logger.info({ host: config.host, port, storage: config.storage.kind }, 'sync server listening');
 
 let stopping = false;
 function shutdown(signal: NodeJS.Signals): void {

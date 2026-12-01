@@ -17,6 +17,7 @@
     "@knitpad/shared": "0.0.0",
     "jose": "6.2.16",
     "pino": "10.4.0",
+    "postgres": "3.4.9",
     "y-protocols": "1.0.7",
     "yjs": "13.6.33",
     "zod": "4.6.7"

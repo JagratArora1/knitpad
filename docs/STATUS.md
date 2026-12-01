@@ -18,9 +18,9 @@
 
 ## Next task (exact)
 
-M2, first box: `DocumentStore` interface plus a SQLite implementation on `node:sqlite` (WAL, `documents`
-table), wired through `@hocuspocus/extension-database`; tests for the round trip and for state surviving a
-server restart. First check whether `@hocuspocus/*` 4.8.0 needs an upgrade (14-day rule).
+M2, second box: JWT verification in `onAuthenticate` (jose, HS256 pinned, `exp` required), `parseDocName` on
+the document name, unknown workspaces denied, viewers read-only; make `JWT_SECRET` required. Done before it:
+the document store (D31), SQLite and Postgres, the Postgres suite green against Neon.
 
 ## Open issues
 

@@ -1,7 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Database } from '@hocuspocus/extension-database';
 import { Server } from '@hocuspocus/server';
 import type { SyncConfig } from './config.ts';
 import type { Logger } from './logger.ts';
+import type { DocumentStore } from './store/document-store.ts';
 
 export interface HealthBody {
   status: 'ok';
@@ -43,12 +45,17 @@ function handleHttp(request: IncomingMessage, response: ServerResponse, startedA
 }
 
 /**
- * Builds the sync server. M0: a Hocuspocus instance with a health endpoint and
- * no persistence or auth. M2 adds onAuthenticate (JWT), the SQLite store and
- * origin checks; see docs/ARCHITECTURE.md#sync-server.
+ * Builds the sync server: Hocuspocus with a health endpoint, persisting documents in `store`
+ * (SQLite or Postgres, D30) through the Database extension. Later M2 tasks add onAuthenticate (JWT)
+ * and origin checks; see docs/ARCHITECTURE.md#sync-server.
  */
-export function createSyncServer(config: SyncConfig, logger: Logger): SyncServer {
+export function createSyncServer(
+  config: SyncConfig,
+  logger: Logger,
+  store: DocumentStore,
+): SyncServer {
   const startedAt = Date.now();
+  let stopped: Promise<void> | undefined;
 
   const server = new Server({
     name: 'knitpad-sync',
@@ -72,6 +79,27 @@ export function createSyncServer(config: SyncConfig, logger: Logger): SyncServer
       logger.debug({ documentName, socketId }, 'client disconnected');
       return Promise.resolve();
     },
+    extensions: [
+      new Database({
+        fetch: async ({ documentName }) => {
+          try {
+            return await store.fetch(documentName);
+          } catch (error) {
+            logger.error({ err: error, documentName }, 'document fetch failed');
+            throw error;
+          }
+        },
+        store: async ({ documentName, state }) => {
+          try {
+            await store.store(documentName, state);
+          } catch (error) {
+            // Never log the state itself: it is the document's content.
+            logger.error({ err: error, documentName }, 'document store failed');
+            throw error;
+          }
+        },
+      }),
+    ],
   });
 
   return {
@@ -79,8 +107,10 @@ export function createSyncServer(config: SyncConfig, logger: Logger): SyncServer
       await server.listen();
       return { port: server.address.port };
     },
-    async stop() {
-      await server.destroy();
+    stop() {
+      // destroy() flushes the debounced stores before the store closes.
+      stopped ??= server.destroy().then(() => store.close());
+      return stopped;
     },
   };
 }

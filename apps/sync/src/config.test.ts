@@ -25,4 +25,29 @@ describe('loadConfig', () => {
     expect(load).toThrow(ConfigError);
     expect(load).toThrow(/SYNC_PORT.*JWT_SECRET/);
   });
+
+  it('stores documents in SQLite unless Postgres is chosen explicitly', () => {
+    const config = loadConfig({
+      SQLITE_PATH: './data/dev.sqlite',
+      DATABASE_URL: 'postgresql://user:pw@db.example/knitpad?sslmode=require',
+    });
+    // A DATABASE_URL in a developer's .env is not enough to use it (D30).
+    expect(config.storage).toEqual({ kind: 'sqlite', path: './data/dev.sqlite' });
+  });
+
+  it('uses Postgres when SYNC_STORAGE=postgres, and then requires DATABASE_URL', () => {
+    const url = 'postgresql://user:pw@db.example/knitpad?sslmode=require';
+    expect(loadConfig({ SYNC_STORAGE: 'postgres', DATABASE_URL: url }).storage).toEqual({
+      kind: 'postgres',
+      url,
+    });
+    expect(() => loadConfig({ SYNC_STORAGE: 'postgres' })).toThrow(/DATABASE_URL is required/);
+  });
+
+  it('rejects a DATABASE_URL that is not a Postgres URL, without echoing it', () => {
+    const load = () =>
+      loadConfig({ SYNC_STORAGE: 'postgres', DATABASE_URL: 'mysql://user:secret@db.example/x' });
+    expect(load).toThrow(/DATABASE_URL/);
+    expect(load).not.toThrow(/secret/);
+  });
 });
