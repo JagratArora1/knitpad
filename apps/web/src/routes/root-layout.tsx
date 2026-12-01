@@ -1,4 +1,5 @@
 import { Link, Outlet, useRouteContext } from '@tanstack/react-router';
+import { OnlineStatus } from '../features/pwa/online-status.tsx';
 import { LocalStoreProvider } from '../lib/local-store/index.ts';
 
 export function RootLayout() {
@@ -13,11 +14,14 @@ export function RootLayout() {
           Skip to content
         </a>
         <header className="border-b border-stone-200 dark:border-stone-800">
-          <nav aria-label="Primary" className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
-            <Link to="/" className="font-semibold tracking-tight">
-              knitpad
-            </Link>
-          </nav>
+          <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
+            <nav aria-label="Primary">
+              <Link to="/" className="font-semibold tracking-tight">
+                knitpad
+              </Link>
+            </nav>
+            <OnlineStatus />
+          </div>
         </header>
         <main id="main" className="mx-auto max-w-5xl px-4 py-10">
           <Outlet />

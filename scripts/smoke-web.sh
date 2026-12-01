@@ -81,8 +81,10 @@ if [ -n "$workbox" ]; then
 else
   fail "/sw.js does not reference a workbox-*.js runtime"
 fi
-expect_status /registerSW.js 200
-expect_header /registerSW.js cache-control max-age=0
+# The app registers the service worker from its bundle (virtual:pwa-register/react), so there
+# is no /registerSW.js. The PNG icons are part of the manifest.
+expect_status /pwa-192x192.png 200
+expect_status /maskable-icon-512x512.png 200
 expect_status /manifest.webmanifest 200
 expect_header /manifest.webmanifest content-type application/manifest+json
 expect_header /manifest.webmanifest cache-control max-age=0

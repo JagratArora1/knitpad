@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from '@tanstack/react-router';
+import { ServiceWorkerUpdates } from './features/pwa/service-worker-updates.tsx';
 import { createAppRouter } from './router.tsx';
 import './styles.css';
 
@@ -12,5 +13,6 @@ const router = createAppRouter();
 createRoot(container).render(
   <StrictMode>
     <RouterProvider router={router} />
+    <ServiceWorkerUpdates />
   </StrictMode>,
 );

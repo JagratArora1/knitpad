@@ -297,3 +297,21 @@ on or before 2026-11-09, see CLAUDE.md).
   (not `disabled`) so arrow keys can still reach them.
 - Editor typography is hand-written CSS for `.note-content` rather than a typography plugin, to
   avoid a new dependency for a handful of rules.
+
+## D24. PWA polish: committed PNG icons, an in-app update prompt, an online indicator (M1)
+
+- **Date:** 2026-12-01
+- **Decision:**
+  - Icons are generated from `public/icon.svg` with `npm run icons -w @knitpad/web`
+    (`apps/web/pwa-assets.config.ts`: the 2023 minimal preset, with the logo's dark background for
+    the maskable and Apple icons) and committed, so neither CI nor Vercel needs sharp at build time.
+    The manifest lists 64, 192 and 512 PNGs, the maskable 512 and the SVG.
+  - The app registers the service worker itself with `useRegisterSW` from
+    `virtual:pwa-register/react` (`injectRegister: false`), mounted in `main.tsx`. With
+    `registerType: 'prompt'`, a waiting version shows "Reload to update" / "Later", so an update
+    never reloads mid-edit. `/registerSW.js` no longer exists: `vercel.json` and
+    `scripts/smoke-web.sh` drop it, and the smoke script checks two PNG icons instead.
+  - The header shows "Online" or "Offline: changes are saved on this device" from
+    `useSyncExternalStore` over `online`/`offline` events; M2 adds the sync connection to it.
+  - `UpdatePrompt` is a plain component tested directly; only `ServiceWorkerUpdates` touches the
+    virtual module, which exists in Vite builds but not in Vitest.

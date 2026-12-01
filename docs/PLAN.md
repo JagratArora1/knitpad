@@ -35,7 +35,7 @@ Install at start: `@vite-pwa/assets-generator` (dev).
 - [x] `useYDoc(name)` hook: suspense-free loading state, StrictMode-safe (double mount does not open two IndexedDB connections), cleans up on unmount; tests.
 - [x] Routes `/w/$workspaceId` and `/w/$workspaceId/n/$docId`; a default local workspace is created on first visit; sidebar lists notes, "New note" button, keyboard reachable.
 - [x] Note editor: TipTap StarterKit (`undoRedo: false`) + Collaboration (`field: NOTE_FIELDS.content`) + Placeholder; title stored in `meta`; formatting toolbar with `aria-pressed` buttons; component tests.
-- [ ] PWA polish: generate 192/512/maskable PNG icons; in-app "new version available" prompt via `virtual:pwa-register/react`; online/offline indicator (`useSyncExternalStore` over `online`/`offline` events).
+- [x] PWA polish: generate 192/512/maskable PNG icons; in-app "new version available" prompt via `virtual:pwa-register/react`; online/offline indicator (`useSyncExternalStore` over `online`/`offline` events).
 - [ ] Storage durability: `navigator.storage.persist()` after first edit; if IndexedDB fails to open, fall back to in-memory docs with a visible warning; test the fallback.
 - [ ] E2E: create a note, type, reload, content persists; `context.setOffline(true)`, reload, app shell and note still load (service worker + IndexedDB); service worker controls the page after first load.
 
