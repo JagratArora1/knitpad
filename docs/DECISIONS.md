@@ -489,3 +489,13 @@ on or before 2026-11-09, see CLAUDE.md).
 - **Checked live on 2026-12-01:** with two browser sessions on one note, each showed the other's
   avatar and named caret while typing (screenshot reviewed). Awareness is never persisted and never
   trusted for permissions.
+
+## D37. The e2e run syncs, and a two-person spec proves collaboration end to end (M2)
+
+- **Date:** 2026-12-01
+- **Decision:** Playwright builds the web app with `VITE_SYNC_URL` pointing at its own sync server,
+  which runs with `DEV_AUTH=true`, `ALLOWED_ORIGINS` set to the preview origin and an in-memory
+  SQLite store. Every e2e spec therefore runs with sync on (the M1 offline and keyboard specs
+  still pass). `collaboration.spec.ts` uses two browser contexts as two people: B opens A's note
+  by URL and gets the text and title, B's reply reaches A, and each sees the other's avatar and
+  A sees B's named caret. It passed three repeated runs on 2026-12-01.

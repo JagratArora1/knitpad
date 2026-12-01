@@ -27,6 +27,10 @@ export default defineConfig({
         LOG_LEVEL: 'warn',
         // A throwaway secret for the e2e run only (the server refuses to start without one, D32).
         JWT_SECRET: ['knitpad', 'e2e', 'only', 'not', 'a', 'real', 'secret'].join('-'),
+        // The build under test fetches connect tokens from /dev/token (D33, D35).
+        DEV_AUTH: 'true',
+        ALLOWED_ORIGINS: WEB_URL,
+        SQLITE_PATH: ':memory:',
       },
       reuseExistingServer: !isCI,
       timeout: 30_000,
@@ -36,6 +40,8 @@ export default defineConfig({
       command: 'npm run build -w @knitpad/web && npm run preview -w @knitpad/web',
       cwd: repoRoot,
       url: WEB_URL,
+      // The build syncs through the e2e sync server, so collaboration specs run end to end.
+      env: { VITE_SYNC_URL: `ws://127.0.0.1:${String(SYNC_PORT)}` },
       reuseExistingServer: !isCI,
       timeout: 180_000,
     },

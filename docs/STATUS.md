@@ -18,9 +18,9 @@
 
 ## Next task (exact)
 
-M2, eighth box: e2e with two browser contexts on one note seeing each other's typing and caret labels. The
-e2e build then needs `VITE_SYNC_URL=ws://127.0.0.1:1235` and the e2e sync server `DEV_AUTH=true` with
-`ALLOWED_ORIGINS=http://localhost:4173`. Then the latency benchmark (ninth). Done: M2 tasks 1 to 7 (D31–D36).
+M2, last box: `bench/sync-latency.ts`, edit on client A to observed on client B over localhost, N=1000, p50
+and p95 JSON in `bench/results/` with machine details; no numbers in docs until it runs. Then M2's acceptance.
+Done: M2 tasks 1 to 8 (D31–D37); the e2e run now syncs through its own sync server.
 
 ## Open issues
 
