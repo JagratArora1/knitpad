@@ -34,5 +34,6 @@ server restart. First check whether `@hocuspocus/*` 4.8.0 needs an upgrade (14-d
 
 ## Jagrat must do or decide
 
-- Before M4: pick the identity provider (GitHub OAuth app vs latchkey OIDC; ARCHITECTURE open question 1).
+- Before M4: create a Google OAuth client for knitpad and sign up for a free email sender (verification
+  and password reset); accounts are email and password plus Google (D29).
 - Before M8: choose sync hosting (it needs WebSockets and a disk for SQLite) and generate a production `JWT_SECRET`.

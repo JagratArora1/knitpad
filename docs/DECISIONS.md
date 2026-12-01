@@ -373,3 +373,15 @@ on or before 2026-11-09, see CLAUDE.md).
   Enter now sets the selection and focuses the ProseMirror view synchronously.
 - **Why:** The audience is hiring managers for frontend roles at product companies; polish and
   motion are part of the proof. Native APIs keep the bundle small and the motion easy to disable.
+
+## D29. Accounts: email and password, plus "Continue with Google"
+
+- **Date:** 2026-12-01
+- **Decision:** Jagrat chose the sign-in methods for M4: email and password, and a "Continue with
+  Google" button. This settles ARCHITECTURE open question 1 (GitHub OAuth and latchkey are no longer
+  the plan; latchkey can still be added later as another provider).
+- **Consequences:** passwords are stored only as slow hashes (scrypt or argon2id, decided with the
+  library), with rate-limited sign-in; email verification and password reset need an email sender;
+  Google needs an OAuth client in Jagrat's Google Cloud account, with the production callback URL.
+  Local use stays account-free (an account is needed only to sync or share). Details are decided at
+  M4 start, in their own entries.

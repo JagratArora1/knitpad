@@ -305,10 +305,10 @@ change needs a new deploy.
 
 ## Open questions
 
-1. **Identity provider for accounts (decide at M4 start).** Options: GitHub OAuth (free, quick, developer
-   audience); email magic links (needs an email provider, may cost); latchkey OIDC (Jagrat's own provider;
-   ideal for the portfolio story, depends on latchkey being deployable). Leaning: start with latchkey if it is
-   ready, otherwise GitHub OAuth behind an `IdentityProvider` interface so latchkey slots in later.
+1. **Accounts: decided (D29).** Email and password plus "Continue with Google", chosen by Jagrat on
+   2026-12-01. Still to settle at M4 start: build on an auth library (better-auth, as in MeetAI) or our own
+   routes; the email sender for verification and password reset (a free tier, needs Jagrat's sign-up); and
+   where the auth endpoints are hosted (with the sync server, see question 5).
 2. **Snapshot strategy (decide in M5).** Full encoded-state copies per version (simple, restore is easy,
    storage grows linearly) versus Yjs snapshots with `gc: false` (enables diffs, but the live doc grows
    forever). Leaning: full copies with retention (hourly for a day, daily for a month).

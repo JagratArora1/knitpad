@@ -103,7 +103,7 @@ Install at start: `fast-check`.
 
 Install at start: a fractional-index library (or write one with tests: decide), a drag-and-drop library (decide: see ARCHITECTURE open question 4), and the OAuth/OIDC client for the chosen identity provider (open question 1).
 
-- [ ] Decide identity provider (DECISIONS entry). Implement `/auth/login`, `/auth/callback`, HttpOnly Secure SameSite=Lax session cookie, `/auth/token` returning a 15-minute connect JWT; `users` table; tests.
+- [ ] Accounts with email and password plus "Continue with Google" (D29): pick the auth library or own routes, and the email sender for verification and password reset (DECISIONS entries). Implement sign-up, sign-in, Google OAuth, `/auth/callback`, HttpOnly Secure SameSite=Lax session cookie, `/auth/token` returning a 15-minute connect JWT; `users` table; tests.
 - [ ] Workspaces server-side: `workspaces` and `memberships` tables; `onAuthenticate` resolves role from membership; "publish this local workspace" flow; tests.
 - [ ] Board operations in `packages/shared/src/board.ts`: add/rename/delete column, add/edit/delete card, move card (column + fractional position). Unit tests + fast-check property: every card in exactly one column, order is total and identical across replicas.
 - [ ] Board UI at `/w/$workspaceId/b/$docId`: columns and cards, drag and drop plus a full keyboard path (pick up, move, drop, cancel) with `aria-live` announcements; component tests.
