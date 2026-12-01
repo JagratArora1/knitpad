@@ -34,6 +34,6 @@ server restart. First check whether `@hocuspocus/*` 4.8.0 needs an upgrade (14-d
 
 ## Jagrat must do or decide
 
-- Before M4: create a Google OAuth client for knitpad and sign up for a free email sender (verification
-  and password reset); accounts are email and password plus Google (D29).
-- Before M8: choose sync hosting (it needs WebSockets and a disk for SQLite) and generate a production `JWT_SECRET`.
+- Done 2026-12-01: Google OAuth client (project `knitpad`), Neon project `knitpad` (us-east-2), Resend with
+  `mail.jagratarora.com` verified; all in the gitignored `.env`. In M4: add the redirect URI and publish the app.
+- Before M8: choose sync hosting (US East, near Neon; no disk needed, D30) and a production `JWT_SECRET`.
