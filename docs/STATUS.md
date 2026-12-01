@@ -18,9 +18,9 @@
 
 ## Next task (exact)
 
-M2, seventh box: an integration test in Vitest (Node 24's global WebSocket) where two providers converge
-through a real server on port 0 and awareness reaches the other side. Then the two-context e2e (eighth) and
-the latency benchmark (ninth). Done this session: tasks 1 to 6 of M2 (D31 to D36), each checked live.
+M2, eighth box: e2e with two browser contexts on one note seeing each other's typing and caret labels. The
+e2e build then needs `VITE_SYNC_URL=ws://127.0.0.1:1235` and the e2e sync server `DEV_AUTH=true` with
+`ALLOWED_ORIGINS=http://localhost:4173`. Then the latency benchmark (ninth). Done: M2 tasks 1 to 7 (D31–D36).
 
 ## Open issues
 

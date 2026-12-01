@@ -69,7 +69,7 @@ Install at start: nothing new expected (verify `@hocuspocus/*` 4.8.0 still curre
 - [x] Origin allow-list on upgrade (`ALLOWED_ORIGINS`) and `websocketOptions.maxPayload`; tests for rejected origin.
 - [x] Sync client: one shared `HocuspocusProviderWebsocket`, one `HocuspocusProvider` per open doc, attached after IndexedDB `whenSynced`; async token getter; connection status in the UI. `VITE_SYNC_URL` unset means local-only.
 - [x] Presence: local identity (random name and color, stored in `localStorage` until M4 accounts); `CollaborationCaret` with name labels; avatar stack of users in the doc with accessible names.
-- [ ] Integration test (Vitest, Node 24 global WebSocket): two providers against a real server on port 0 converge; awareness state reaches the other side.
+- [x] Integration test (Vitest, Node 24 global WebSocket): two providers against a real server on port 0 converge; awareness state reaches the other side.
 - [ ] E2E: two browser contexts on one note see each other's typing and caret labels.
 - [ ] Baseline latency script (`bench/sync-latency.ts`): edit on client A to observed on client B over localhost, N=1000, write p50/p95 JSON to `bench/results/` with machine info. No numbers in docs until this runs.
 
