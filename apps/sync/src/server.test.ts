@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from './config.ts';
 import { createLogger } from './logger.ts';
+import { TEST_JWT_SECRET } from './test/secrets.ts';
 import { createSyncServer, type HealthBody, type SyncServer } from './server.ts';
 import { createSqliteStore } from './store/sqlite-store.ts';
 
@@ -10,7 +11,12 @@ describe('sync server', () => {
 
   beforeAll(async () => {
     // Port 0 lets the OS pick a free port so tests never collide with a dev server.
-    const config = loadConfig({ SYNC_HOST: '127.0.0.1', SYNC_PORT: '0', LOG_LEVEL: 'silent' });
+    const config = loadConfig({
+      SYNC_HOST: '127.0.0.1',
+      SYNC_PORT: '0',
+      LOG_LEVEL: 'silent',
+      JWT_SECRET: TEST_JWT_SECRET,
+    });
     server = createSyncServer(config, createLogger(config), createSqliteStore(':memory:'));
     const { port } = await server.start();
     baseUrl = `http://127.0.0.1:${String(port)}`;
@@ -38,7 +44,7 @@ describe('sync server', () => {
   });
 
   it('stop() is idempotent', async () => {
-    const config = loadConfig({ SYNC_PORT: '0', LOG_LEVEL: 'silent' });
+    const config = loadConfig({ SYNC_PORT: '0', LOG_LEVEL: 'silent', JWT_SECRET: TEST_JWT_SECRET });
     const other = createSyncServer(config, createLogger(config), createSqliteStore(':memory:'));
     await other.start();
     await Promise.all([other.stop(), other.stop()]);

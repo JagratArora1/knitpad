@@ -18,9 +18,9 @@
 
 ## Next task (exact)
 
-M2, second box: JWT verification in `onAuthenticate` (jose, HS256 pinned, `exp` required), `parseDocName` on
-the document name, unknown workspaces denied, viewers read-only; make `JWT_SECRET` required. Done before it:
-the document store (D31), SQLite and Postgres, the Postgres suite green against Neon.
+M2, third box: dev-only token issuance, `POST /dev/token`, enabled only when `DEV_AUTH=true` and
+`NODE_ENV !== 'production'` (the server refuses to start otherwise); `DEV_AUTH` in `.env.example`; tests.
+Done before it: the document store (D31) and connect-token auth with server-side read-only viewers (D32).
 
 ## Open issues
 

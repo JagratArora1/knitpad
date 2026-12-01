@@ -17,11 +17,10 @@ const EnvSchema = z.object({
   SQLITE_PATH: z.string().min(1).default('./data/knitpad.sqlite'),
   /** Postgres connection URL, required when SYNC_STORAGE=postgres. */
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
-  /**
-   * HMAC secret for the JWTs clients present on connect (used from M2).
-   * Optional in M0 so the stub can start without secrets; M2 makes it required.
-   */
-  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').optional(),
+  /** HMAC secret for the connect tokens clients present (D32). Required: no anonymous sync, ever. */
+  JWT_SECRET: z
+    .string({ error: 'JWT_SECRET is required' })
+    .min(32, 'JWT_SECRET must be at least 32 characters'),
   /** Comma-separated list of origins allowed to open WebSocket connections (used from M2). */
   ALLOWED_ORIGINS: z.string().default('http://localhost:5173,http://localhost:4173'),
 });
@@ -31,7 +30,7 @@ export interface SyncConfig {
   port: number;
   logLevel: z.infer<typeof EnvSchema>['LOG_LEVEL'];
   storage: { kind: 'sqlite'; path: string } | { kind: 'postgres'; url: string };
-  jwtSecret: string | undefined;
+  jwtSecret: string;
   allowedOrigins: string[];
 }
 

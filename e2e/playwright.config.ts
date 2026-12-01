@@ -21,7 +21,13 @@ export default defineConfig({
       command: 'npm run start -w @knitpad/sync',
       cwd: repoRoot,
       url: `${SYNC_HTTP_URL}/health`,
-      env: { SYNC_HOST: '127.0.0.1', SYNC_PORT: String(SYNC_PORT), LOG_LEVEL: 'warn' },
+      env: {
+        SYNC_HOST: '127.0.0.1',
+        SYNC_PORT: String(SYNC_PORT),
+        LOG_LEVEL: 'warn',
+        // A throwaway secret for the e2e run only (the server refuses to start without one, D32).
+        JWT_SECRET: ['knitpad', 'e2e', 'only', 'not', 'a', 'real', 'secret'].join('-'),
+      },
       reuseExistingServer: !isCI,
       timeout: 30_000,
     },

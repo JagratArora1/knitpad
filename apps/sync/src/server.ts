@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Database } from '@hocuspocus/extension-database';
 import { Server } from '@hocuspocus/server';
+import { authorizeConnection, denialReason, type ConnectionContext } from './auth/authorize.ts';
 import type { SyncConfig } from './config.ts';
 import type { Logger } from './logger.ts';
 import type { DocumentStore } from './store/document-store.ts';
@@ -70,6 +71,23 @@ export function createSyncServer(
       // the default "Welcome to Hocuspocus!" response, without logging an error.
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
       return Promise.reject();
+    },
+    // Every connection must present a valid connect token for the document's workspace (D32).
+    // Viewers are read-only: Hocuspocus drops their document updates.
+    onAuthenticate: async ({ token, documentName, connectionConfig, socketId }) => {
+      try {
+        const context: ConnectionContext = await authorizeConnection(
+          { token, documentName },
+          config.jwtSecret,
+        );
+        connectionConfig.readOnly = context.readOnly;
+        logger.debug({ documentName, socketId, role: context.role }, 'connection authorized');
+        return context;
+      } catch (error) {
+        // The reason is a fixed code; the token is never logged.
+        logger.info({ documentName, socketId, reason: denialReason(error) }, 'connection refused');
+        throw error;
+      }
     },
     onConnect: ({ documentName, socketId }) => {
       logger.debug({ documentName, socketId }, 'client connected');

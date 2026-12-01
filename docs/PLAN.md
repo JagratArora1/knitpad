@@ -64,7 +64,7 @@ persists documents and only accepts authenticated connections.
 Install at start: nothing new expected (verify `@hocuspocus/*` 4.8.0 still current enough; upgrade under the 14-day rule if a fix matters).
 
 - [x] `DocumentStore` interface with two implementations (D30): SQLite on `node:sqlite` (WAL mode, `documents` table) for development and tests, and Postgres for production (Neon); wired via `@hocuspocus/extension-database`. Tests: store/fetch round trip; restart server, state survives; the Postgres tests run only when `DATABASE_URL` is set.
-- [ ] JWT verification in `onAuthenticate` (jose, HS256, `alg` pinned, `exp` required); parse doc name with `parseDocName`; deny unknown workspaces; set `connectionConfig.readOnly` for viewers. Make `JWT_SECRET` required. Tests: valid, expired, bad signature, malformed doc name, viewer write is not applied.
+- [x] JWT verification in `onAuthenticate` (jose, HS256, `alg` pinned, `exp` required); parse doc name with `parseDocName`; deny unknown workspaces; set `connectionConfig.readOnly` for viewers. Make `JWT_SECRET` required. Tests: valid, expired, bad signature, malformed doc name, viewer write is not applied.
 - [ ] Dev-only token issuance: `POST /dev/token` enabled only when `DEV_AUTH=true` and `NODE_ENV !== 'production'` (server refuses to start otherwise); add `DEV_AUTH` to `.env.example`; tests.
 - [ ] Origin allow-list on upgrade (`ALLOWED_ORIGINS`) and `websocketOptions.maxPayload`; tests for rejected origin.
 - [ ] Sync client: one shared `HocuspocusProviderWebsocket`, one `HocuspocusProvider` per open doc, attached after IndexedDB `whenSynced`; async token getter; connection status in the UI. `VITE_SYNC_URL` unset means local-only.

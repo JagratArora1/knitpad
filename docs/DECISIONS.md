@@ -422,3 +422,18 @@ on or before 2026-11-09, see CLAUDE.md).
 - `@hocuspocus/provider@4.8.0` (already used by the web app) is a dev dependency of `apps/sync`
   for the restart test, which writes through a real client, restarts the server on the same file,
   and reads the note back with a second client.
+
+## D32. Connect tokens until accounts exist, and server-side read-only for viewers (M2)
+
+- **Date:** 2026-12-01
+- **Decision:** `apps/sync/src/auth`: every connection goes through `onAuthenticate`, which parses the
+  document name with the shared `parseDocName`, verifies the token with jose (HS256 pinned, so
+  `none` and other algorithms fail; `exp`, `iat` and `sub` required; at most 15 minutes from `iat`
+  to `exp` and at most 15 minutes old; 5 s clock tolerance), validates the claims with zod, and
+  refuses a document outside the token's workspace. Viewers get `connectionConfig.readOnly`, so the
+  server drops their updates; a real-server test proves a viewer's edit never reaches the editor or a
+  fresh client. `JWT_SECRET` is now required.
+- **Claims until M4:** `sub`, optional `name`, `ws` (one workspace id) and `role`. M4 looks members'
+  roles up in the database and keeps `ws`/`role` for share-link guests. Refusals are logged with a
+  fixed reason code (`missing`, `expired`, `invalid`, `too-long-lived`, `bad-claims`,
+  `bad-document-name`, `no-access`), never with the token.
