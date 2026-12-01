@@ -6,8 +6,8 @@ without conflicts when it reconnects.**
 > Status: in development, milestone M0 complete (scaffold, tooling, CI). Features below are **planned**
 > unless marked as working. See [docs/PLAN.md](docs/PLAN.md).
 
-**Live:** <https://knitpad-snowy.vercel.app>. Today that is the M0 scaffold (app shell, plus a service
-worker that serves it offline); it runs local-only because the sync server isn't deployed yet.
+**Live:** <https://knitpad.jagratarora.com>. Milestone M1 works there today: rich-text notes saved in your
+browser, usable offline as an installable app. It runs local-only because the sync server isn't deployed yet.
 
 ## The problem
 
@@ -19,16 +19,16 @@ same document when they land, with no "conflict" dialog and no lost work.
 
 ## Key features
 
-| Feature                                                                                                   | Status                                                |
-| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                                    | Planned (M1, M4)                                      |
-| Fully usable offline: installable PWA with IndexedDB persistence                                          | Planned (M1); manifest and service worker build in M0 |
-| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Planned (M2–M3); convergence smoke tests in M0        |
-| Live collaboration with presence, cursors and avatars                                                     | Planned (M2)                                          |
-| Share links with view or edit permission, enforced on the server                                          | Planned (M4); permission model in M0                  |
-| Version history and snapshots with restore; per-user undo and redo                                        | Planned (M5)                                          |
-| On-device semantic search with WebGPU (transformers.js, WASM fallback); note text never leaves the device | Planned (M6, stretch)                                 |
-| No account needed locally; an account only to sync or share                                               | Planned (M4)                                          |
+| Feature                                                                                                   | Status                                               |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                                    | Notes working (M1); boards planned (M4)              |
+| Fully usable offline: installable PWA with IndexedDB persistence                                          | Working (M1), tested offline in Playwright           |
+| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Planned (M2–M3); convergence smoke tests in M0       |
+| Live collaboration with presence, cursors and avatars                                                     | Planned (M2)                                         |
+| Share links with view or edit permission, enforced on the server                                          | Planned (M4); permission model in M0                 |
+| Version history and snapshots with restore; per-user undo and redo                                        | Planned (M5)                                         |
+| On-device semantic search with WebGPU (transformers.js, WASM fallback); note text never leaves the device | Planned (M6, stretch)                                |
+| No account needed locally; an account only to sync or share                                               | Local use without an account works (M1); accounts M4 |
 
 ## Architecture
 
@@ -114,7 +114,7 @@ npm run test:e2e              # Playwright smoke tests
 
 | Part                                 | Where                                                                | Status                                             |
 | ------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------- |
-| `apps/web` (static Vite PWA)         | Vercel project `knitpad`, <https://knitpad-snowy.vercel.app>         | Live; local-only (`VITE_SYNC_URL` unset)           |
+| `apps/web` (static Vite PWA)         | Vercel project `knitpad`, <https://knitpad.jagratarora.com>          | Live; local-only (`VITE_SYNC_URL` unset)           |
 | `apps/sync` (Hocuspocus, WebSockets) | Fly.io or Railway, with a volume for the SQLite file (decided in M8) | Not deployed; Vercel can't host a WebSocket server |
 
 GitHub Actions deploys the web app only after CI passes: a pull request gets a preview deployment and a

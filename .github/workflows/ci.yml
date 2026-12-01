@@ -19,7 +19,7 @@ env:
   VERCEL_CLI_VERSION: 65.12.1
   VERCEL_TELEMETRY_DISABLED: '1'
   # The public production alias of the Vercel project `knitpad` (knitpad.vercel.app was taken).
-  PRODUCTION_URL: https://knitpad-snowy.vercel.app
+  PRODUCTION_URL: https://knitpad.jagratarora.com
 
 jobs:
   check:

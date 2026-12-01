@@ -92,7 +92,7 @@ ESLint is slow on this machine (typed rules over the whole repo): allow a few mi
 ## Deployment
 
 Only `apps/web` runs on Vercel (project `knitpad`, scope `jagrat-aroras-projects`, root directory `apps/web`):
-<https://knitpad-snowy.vercel.app>. `apps/sync` can't run on Vercel (WebSockets, SQLite on disk); it goes to
+<https://knitpad.jagratarora.com> (also <https://knitpad-snowy.vercel.app>). `apps/sync` can't run on Vercel (WebSockets, SQLite on disk); it goes to
 Fly.io or Railway in M8. Design and reasons: ARCHITECTURE.md, Deployment, and D19.
 
 - **Flow:** push to `main` → CI (`check` + `e2e`) → `deploy-production` → alias and smoke check.
@@ -104,7 +104,7 @@ Fly.io or Railway in M8. Design and reasons: ARCHITECTURE.md, Deployment, and D1
 - **Manual deploy** (needs Jagrat's go-ahead, Hard rule 4; e.g. if Actions is down), from the repo root:
   `npx --yes --before=2026-11-09 vercel@65.12.1 link --yes --project knitpad --scope jagrat-aroras-projects`
   once, then `npx --yes --before=2026-11-09 vercel@65.12.1 deploy --prod --scope jagrat-aroras-projects`
-  (remote build), then `bash scripts/smoke-web.sh https://knitpad-snowy.vercel.app`.
+  (remote build), then `bash scripts/smoke-web.sh https://knitpad.jagratarora.com`.
 - **`vercel link` side effects:** it writes a `.env.local` holding a short-lived OIDC token at the repo root
   and appends `.vercel` and `.env*` to `.gitignore`. Delete that `.env.local` (Vite reads root env files) and
   revert the `.gitignore` lines (`.env*` would hide `.env.example`).

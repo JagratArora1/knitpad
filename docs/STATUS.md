@@ -1,7 +1,7 @@
 # Status
 
 **Current milestone:** M2 (sync server, live collaboration, presence and cursors). M0 and M1 are complete.
-**Live:** https://knitpad-snowy.vercel.app, deployed by CI after every green push to `main`; `knitpad.jagratarora.com` has its DNS record (Vercel: configured correctly) and is waiting for its certificate.
+**Live:** https://knitpad.jagratarora.com (also knitpad-snowy.vercel.app), deployed by CI after every green push to `main`.
 
 ## Last session (2026-12-01): M1, the local-only editor
 
@@ -23,14 +23,13 @@ server restart. First check whether `@hocuspocus/*` 4.8.0 needs an upgrade (14-d
 
 ## Open issues
 
-- Once `knitpad.jagratarora.com` serves HTTPS: point `PRODUCTION_URL` in `ci.yml`, README and this file at it.
 - `npm audit`: minimatch 10.2.6 remains under jsx-a11y-x and workbox's glob (D17, D18, D20), dev or build only.
 - y-indexeddb logs an unhandled rejection when IndexedDB can't open (D25). `apps/sync/Dockerfile` is
   untested (M8). Source maps are public. Windows: Playwright's teardown prints a harmless error.
 
 ## Last verified (2026-12-01)
 
-- `npm run check:all` locally: 86 unit and 7 e2e tests pass. Production smoke on knitpad-snowy: all pass.
+- `npm run check:all` locally: 86 unit and 7 e2e tests pass. CI deploy run 46597793206 green; the custom domain serves HTTPS.
 
 ## Jagrat must do or decide
 

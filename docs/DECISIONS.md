@@ -347,3 +347,12 @@ on or before 2026-11-09, see CLAUDE.md).
   - The production smoke check in CI retries twice, 20 s apart: on 2026-12-01 the first automatic
     deploy failed it because, just after the alias moved, the CDN served a page whose script 404'd;
     a minute later every check passed.
+
+## D27. The web app on knitpad.jagratarora.com
+
+- **Date:** 2026-12-01
+- **Decision:** At Jagrat's request, the Vercel project `knitpad` also serves
+  `knitpad.jagratarora.com`, a Cloudflare CNAME (DNS only) to Vercel, as for Jagrat's other projects.
+  CI's `PRODUCTION_URL` (the alias wait and the smoke check) uses it; `knitpad-snowy.vercel.app`
+  keeps working. The CSP is same-origin, so nothing else changes until the sync server gets its own
+  origin in M8.
