@@ -316,7 +316,8 @@ change needs a new deploy.
    permissive license. Candidates to verify: all-MiniLM-L6-v2 family, newer small multilingual models.
 4. **Drag and drop library (decide in M4).** dnd-kit versus Pragmatic drag and drop: pick on keyboard and
    screen-reader support, bundle size and maintenance at that time.
-5. **Hosting for the sync server (decide in M8).** Fly.io (Docker, volumes) versus Railway. Free allowances
-   change often; check current pricing then and record it. (The web app's host is decided: Vercel, D19.)
+5. **Hosting for the sync server (decide in M8).** With Neon Postgres as the production database (D30), the
+   host needs no persistent disk, which widens the free options (check WebSocket support, idle sleep and
+   current free allowances then, and record them).
 6. **Multiple sync instances.** Not needed for a portfolio deployment. If needed, Hocuspocus's Redis extension
    plus Postgres would replace the single SQLite file.

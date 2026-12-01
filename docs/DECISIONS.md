@@ -385,3 +385,19 @@ on or before 2026-11-09, see CLAUDE.md).
   Google needs an OAuth client in Jagrat's Google Cloud account, with the production callback URL.
   Local use stays account-free (an account is needed only to sync or share). Details are decided at
   M4 start, in their own entries.
+
+## D30. Production database: Neon Postgres; SQLite stays for development and tests
+
+- **Date:** 2026-12-01
+- **Decision:** At Jagrat's request, production stores documents, accounts, workspaces, share links
+  and versions in a Neon Postgres project (`knitpad`, free plan: no card, 1 GB storage and 100
+  CU-hours a month per project, scale to zero after 5 idle minutes, per Neon's docs on 2026-12-01).
+  The sync server talks to storage through a `DocumentStore` interface with two implementations:
+  SQLite on `node:sqlite` for development and tests (no network in tests), and Postgres for
+  production. Postgres tests run only when `DATABASE_URL` is set.
+- **Why:** Jagrat already uses Neon; a managed database means the sync host needs no disk, which
+  makes free hosting easier in M8. Hocuspocus keeps open documents in memory and debounces stores,
+  so Neon's cold start after idle costs one slower first load, not every edit.
+- **Email (for D29):** Cloudflare's free Email Routing only receives mail, and its sending service
+  needs the Workers Paid plan to reach arbitrary recipients (third-party reports, 2026-11), so M4
+  will use a free transactional sender instead, chosen and verified then.
