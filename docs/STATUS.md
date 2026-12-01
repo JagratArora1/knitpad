@@ -1,40 +1,38 @@
 # Status
 
-**Current milestone:** M1 (local-only editor, IndexedDB persistence, offline PWA). M0 is complete.
-**Live:** https://knitpad-snowy.vercel.app (Vercel project `knitpad`): the M0 scaffold, local-only.
+**Current milestone:** M2 (sync server, live collaboration, presence and cursors). M0 and M1 are complete.
+**Live:** https://knitpad-snowy.vercel.app, deployed by CI after every green push to `main`; `knitpad.jagratarora.com` has its DNS record (Vercel: configured correctly) and is waiting for its certificate.
 
-## Last session (2026-11-23): CD to Vercel (D19)
+## Last session (2026-12-01): M1, the local-only editor
 
-- `apps/web` deploys to Vercel from GitHub Actions only after `check` and `e2e` pass: pull request →
-  preview, `main` → production, then `scripts/smoke-web.sh`. The Vercel project isn't connected to Git.
-- `apps/web/vercel.json`: SPA fallback, cache headers (service worker files revalidate, hashed assets are
-  immutable), CSP and other security headers. The start page says "in development" and that sync isn't
-  available yet. `apps/sync` stays off Vercel (WebSockets, SQLite): Fly.io or Railway in M8.
+- `lib/local-store`: `openDoc(name)` on y-indexeddb, reference-counted, closed 2 s after the last view
+  (StrictMode-safe); `useYDoc`; `durablePersistence` falls back to memory (missing, failing or hung
+  IndexedDB) with a visible warning and asks for `navigator.storage.persist()` on the first edit (D25).
+- `packages/shared`: `createId`, the workspace index (convergence tests), workspace and note meta.
+- Routes: `/` creates the default workspace; `/w/$workspaceId` sidebar with New note;
+  `/w/$workspaceId/n/$docId` note page (D22). Editor: TipTap with Collaboration, `undoRedo: false`
+  (verified in its source, D23), an ARIA toolbar, a title that is focused on new notes.
+- PWA: PNG icons from `npm run icons -w @knitpad/web`, update prompt, online indicator (D24).
+- E2E: reload, offline reload, keyboard-only and axe (D26). ESLint 10.15 (D20). `VERCEL_TOKEN` set: CD runs.
 
 ## Next task (exact)
 
-M1, first box in docs/PLAN.md: build `apps/web/src/lib/local-store/` with `openDoc(name)` returning
-`{ doc, whenSynced, destroy }` on y-indexeddb, reference-counted per name, with `fake-indexeddb` tests for
-write, destroy, reopen and same state. Install `@vite-pwa/assets-generator` (dev) at milestone start.
+M2, first box: `DocumentStore` interface plus a SQLite implementation on `node:sqlite` (WAL, `documents`
+table), wired through `@hocuspocus/extension-database`; tests for the round trip and for state surviving a
+server restart. First check whether `@hocuspocus/*` 4.8.0 needs an upgrade (14-day rule).
 
 ## Open issues
 
-- `npm audit`: 13 moderate, dev or build-time only (D17 minimatch, D18 glob@11). Upgrade `eslint` to
-  ≥ 10.15.0 and `typescript-eslint` to ≥ 8.73.0 once 14 days old (after 2026-11-27 and 2026-11-30).
-- `apps/sync/Dockerfile` is untested (no Docker yet); verify in M8. PWA icons are SVG only until M1.
-- The deployment serves source maps (`build.sourcemap: true`), so the web app's source is public.
-- Windows: Playwright's teardown prints "Lifecycle script failed" after passing tests. Harmless (exit 0).
+- Once `knitpad.jagratarora.com` serves HTTPS: point `PRODUCTION_URL` in `ci.yml`, README and this file at it.
+- `npm audit`: minimatch 10.2.6 remains under jsx-a11y-x and workbox's glob (D17, D18, D20), dev or build only.
+- y-indexeddb logs an unhandled rejection when IndexedDB can't open (D25). `apps/sync/Dockerfile` is
+  untested (M8). Source maps are public. Windows: Playwright's teardown prints a harmless error.
 
-## Last verified (2026-11-23)
+## Last verified (2026-12-01)
 
-- Local: `npm run check:all` from a fresh clone (M0); this session, web tests, typecheck, lint, Prettier.
-- Production (first deploy, remote Vercel build): `bash scripts/smoke-web.sh https://knitpad-snowy.vercel.app`
-  passes all 24 checks; in Chromium the service worker controls the page, the shell reloads offline, and
-  there are no CSP errors. Per-deployment URLs return 302 (Vercel Authentication); production is public.
-- GitHub Actions run 45167932314 (36c8cf8): check and e2e green; deploys skipped with the no-token notice.
+- `npm run check:all` locally: 86 unit and 7 e2e tests pass. Production smoke on knitpad-snowy: all pass.
 
 ## Jagrat must do or decide
 
-- Create a Vercel token and add it as the `VERCEL_TOKEN` repo secret, which turns on preview and production deploys.
 - Before M4: pick the identity provider (GitHub OAuth app vs latchkey OIDC; ARCHITECTURE open question 1).
-- Before M8: install Docker Desktop, choose sync hosting (Fly.io or Railway), generate a production `JWT_SECRET`.
+- Before M8: choose sync hosting (it needs WebSockets and a disk for SQLite) and generate a production `JWT_SECRET`.

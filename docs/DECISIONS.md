@@ -331,3 +331,19 @@ on or before 2026-11-09, see CLAUDE.md).
     origin), it calls `navigator.storage.persisted()` and, if needed, `persist()`, once per session.
 - **Why:** ARCHITECTURE, Failure handling, requires a visible in-memory fallback, and persistent
   storage keeps the browser from evicting notes under storage pressure.
+
+## D26. M1's end-to-end tests, axe ahead of M7, and a smoke-check retry
+
+- **Date:** 2026-12-01
+- **Decision:**
+  - `e2e/tests/notes.spec.ts` covers M1's acceptance: a note survives a reload; with the service
+    worker controlling the page, the app and the note load with the network off and an offline edit
+    survives an offline reload; the whole flow works from the keyboard (a new note focuses its
+    title, Enter moves to the body, Shift+Tab reaches the toolbar, Tab leaves the editor); and the
+    editor route has no WCAG 2 A/AA violations that axe detects.
+  - `@axe-core/playwright@4.14.0` (published 2026-10-15, installed with `--before=2026-11-17`) is
+    added to `e2e` now rather than at M7, because M1's acceptance asks for an axe quick check. M7
+    still owns the full audit.
+  - The production smoke check in CI retries twice, 20 s apart: on 2026-12-01 the first automatic
+    deploy failed it because, just after the alias moved, the CDN served a page whose script 404'd;
+    a minute later every check passed.

@@ -182,4 +182,12 @@ jobs:
           echo "::error::$PRODUCTION_URL does not serve this build"
           exit 1
       - name: Smoke-check production (page, SPA fallback, service worker, headers)
-        run: bash scripts/smoke-web.sh "$PRODUCTION_URL"
+        # Right after the alias moves, the CDN can still answer some paths from the previous
+        # deployment (a page whose assets 404 on the new one), so a failed check gets two retries.
+        run: |
+          for attempt in 1 2 3; do
+            if bash scripts/smoke-web.sh "$PRODUCTION_URL"; then exit 0; fi
+            echo "Smoke check attempt $attempt failed; retrying in 20 s"
+            sleep 20
+          done
+          exit 1

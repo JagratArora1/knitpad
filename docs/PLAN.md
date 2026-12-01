@@ -23,7 +23,7 @@ CLAUDE.md (`npm install --before=<today minus 14 days> ...`), and recorded in DE
 
 **Acceptance:** `npm run check:all` passes from a fresh clone (verified 2026-11-23, see STATUS.md).
 
-## M1. Local-only editor, IndexedDB persistence, offline PWA
+## M1. Local-only editor, IndexedDB persistence, offline PWA ✅
 
 **Goal:** a single user can create notes, edit rich text, close the browser, go offline, and find
 everything still there. No server involved.
@@ -37,7 +37,7 @@ Install at start: `@vite-pwa/assets-generator` (dev).
 - [x] Note editor: TipTap StarterKit (`undoRedo: false`) + Collaboration (`field: NOTE_FIELDS.content`) + Placeholder; title stored in `meta`; formatting toolbar with `aria-pressed` buttons; component tests.
 - [x] PWA polish: generate 192/512/maskable PNG icons; in-app "new version available" prompt via `virtual:pwa-register/react`; online/offline indicator (`useSyncExternalStore` over `online`/`offline` events).
 - [x] Storage durability: `navigator.storage.persist()` after first edit; if IndexedDB fails to open, fall back to in-memory docs with a visible warning; test the fallback.
-- [ ] E2E: create a note, type, reload, content persists; `context.setOffline(true)`, reload, app shell and note still load (service worker + IndexedDB); service worker controls the page after first load.
+- [x] E2E: create a note, type, reload, content persists; `context.setOffline(true)`, reload, app shell and note still load (service worker + IndexedDB); service worker controls the page after first load.
 
 **Acceptance:**
 

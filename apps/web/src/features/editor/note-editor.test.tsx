@@ -99,4 +99,9 @@ describe('NoteEditor', () => {
       expect(screen.getByRole('textbox', { name: 'Note content' })).toHaveFocus(),
     );
   });
+
+  it('puts the cursor in the title of a note without one', () => {
+    setup();
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveFocus();
+  });
 });

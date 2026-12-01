@@ -1,5 +1,5 @@
 import { readNoteTitle, renameDocEntry, setNoteTitle } from '@knitpad/shared';
-import { useMemo, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
 import type * as Y from 'yjs';
 import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 
@@ -34,6 +34,13 @@ export function TitleField({
   onEnter: () => void;
 }) {
   const title = useNoteTitle(note);
+  const input = useRef<HTMLInputElement>(null);
+
+  // A note opened without a title (just created) starts with the cursor in the title. Only on
+  // mount: focus never jumps while someone is typing elsewhere.
+  useEffect(() => {
+    if (readNoteTitle(note) === '') input.current?.focus();
+  }, [note]);
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     if (event.key !== 'Enter') return;
@@ -43,6 +50,7 @@ export function TitleField({
 
   return (
     <input
+      ref={input}
       type="text"
       aria-label="Title"
       placeholder="Untitled"
