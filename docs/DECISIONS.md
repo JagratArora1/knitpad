@@ -244,3 +244,21 @@ on or before 2026-11-09, see CLAUDE.md).
 - **Why:** Deploying the scaffold now proves the build, the PWA and the headers on the real host long
   before the M8 rush, and every later milestone is visible live as it lands. Gating on CI keeps a broken
   commit from reaching production.
+
+## D20. ESLint 10.15.0 and typescript-eslint 8.73.0 (follow-up to D17)
+
+- **Date:** 2026-12-01
+- **Decision:** Upgrade to `eslint@10.15.0` and `typescript-eslint@8.73.0`, installed with
+  `--before=2026-11-17` now that both are 14 days old. They depend on a fixed minimatch (11.x).
+- **Still open:** `minimatch@10.2.6` remains under `eslint-plugin-jsx-a11y-x@0.2.0` (its latest) and
+  under `glob@11.1.0` from workbox-build (D18), so D17's acceptance stands for those two paths: dev
+  and build time only, our own patterns.
+
+## D21. PWA icons generated with `@vite-pwa/assets-generator@2.0.0` (M1)
+
+- **Date:** 2026-12-01
+- **Decision:** Add `@vite-pwa/assets-generator@2.0.0` (dev, web), published 2026-09-12 and not
+  deprecated, installed with `--before=2026-11-17`. It renders the 192, 512 and maskable PNG icons
+  and the Apple touch icon from the SVG logo, so the icons stay in step with one source file.
+- **Why:** M1's PWA polish needs PNG icons (several install surfaces ignore SVG icons), and the tool
+  is maintained by the vite-plugin-pwa project already in use.
