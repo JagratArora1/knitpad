@@ -24,7 +24,8 @@ export interface DocHandle {
   readonly whenSynced: Promise<void>;
   /**
    * Releases this handle. When the last handle of a doc is released, the doc and its storage are
-   * closed; the returned promise resolves once they are. Calling it again does nothing.
+   * closed after `closeDelayMs`; the returned promise resolves once they are, or once the doc is
+   * opened again in the meantime. Calling it again does nothing.
    */
   destroy(): Promise<void>;
 }
@@ -44,17 +45,35 @@ interface Entry {
   readonly persistence: Persistence;
   readonly whenSynced: Promise<void>;
   refs: number;
+  /** Set while the last handle is released but the doc is not closed yet (see `closeDelayMs`). */
+  pendingClose?: { timer: ReturnType<typeof setTimeout>; done: () => void };
+}
+
+export interface LocalStoreOptions {
+  /**
+   * How long a doc with no handles stays open before it is closed. A doc opened again in that time
+   * is reused, so React StrictMode's mount, unmount and mount (and a quick switch back to a note)
+   * keeps one Y.Doc and one IndexedDB connection. Default 0: closed on the next macrotask.
+   */
+  readonly closeDelayMs?: number;
 }
 
 export function createLocalStore(
   createPersistence: PersistenceFactory = indexeddbPersistence,
+  options: LocalStoreOptions = {},
 ): LocalStore {
+  const closeDelayMs = options.closeDelayMs ?? 0;
   const entries = new Map<string, Entry>();
 
   function acquire(name: string): Entry {
     const existing = entries.get(name);
     if (existing !== undefined) {
       existing.refs += 1;
+      if (existing.pendingClose !== undefined) {
+        clearTimeout(existing.pendingClose.timer);
+        existing.pendingClose.done();
+        delete existing.pendingClose;
+      }
       return existing;
     }
     const doc = new Y.Doc();
@@ -68,15 +87,26 @@ export function createLocalStore(
     return entry;
   }
 
-  async function release(name: string, entry: Entry): Promise<void> {
-    entry.refs -= 1;
-    if (entry.refs > 0) return;
+  async function close(name: string, entry: Entry): Promise<void> {
     if (entries.get(name) === entry) entries.delete(name);
     try {
       await entry.persistence.destroy();
     } finally {
       entry.doc.destroy();
     }
+  }
+
+  function release(name: string, entry: Entry): Promise<void> {
+    entry.refs -= 1;
+    if (entry.refs > 0) return Promise.resolve();
+    return new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        delete entry.pendingClose;
+        close(name, entry).then(resolve, reject);
+      }, closeDelayMs);
+      // Reopened before the timer fired: the doc stays open, and this release is complete.
+      entry.pendingClose = { timer, done: resolve };
+    });
   }
 
   return {

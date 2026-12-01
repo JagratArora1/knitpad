@@ -31,8 +31,8 @@ everything still there. No server involved.
 Install at start: `@vite-pwa/assets-generator` (dev).
 
 - [x] `LocalStore` module (`apps/web/src/lib/local-store/`): `openDoc(name)` returns `{ doc, whenSynced, destroy }` using y-indexeddb; reference-counted so two views of one doc share a Y.Doc. Tests with `fake-indexeddb`: write, destroy, reopen, same state.
-- [ ] Id generator in `packages/shared` (URL-safe, matches `isValidId`, uses `crypto.getRandomValues`) with tests; workspace index doc (`WORKSPACE_FIELDS.docs`): create, rename, soft-delete note entries; tests.
-- [ ] `useYDoc(name)` hook: suspense-free loading state, StrictMode-safe (double mount does not open two IndexedDB connections), cleans up on unmount; tests.
+- [x] Id generator in `packages/shared` (URL-safe, matches `isValidId`, uses `crypto.getRandomValues`) with tests; workspace index doc (`WORKSPACE_FIELDS.docs`): create, rename, soft-delete note entries; tests.
+- [x] `useYDoc(name)` hook: suspense-free loading state, StrictMode-safe (double mount does not open two IndexedDB connections), cleans up on unmount; tests.
 - [ ] Routes `/w/$workspaceId` and `/w/$workspaceId/n/$docId`; a default local workspace is created on first visit; sidebar lists notes, "New note" button, keyboard reachable.
 - [ ] Note editor: TipTap StarterKit (`undoRedo: false`) + Collaboration (`field: NOTE_FIELDS.content`) + Placeholder; title stored in `meta`; formatting toolbar with `aria-pressed` buttons; component tests.
 - [ ] PWA polish: generate 192/512/maskable PNG icons; in-app "new version available" prompt via `virtual:pwa-register/react`; online/offline indicator (`useSyncExternalStore` over `online`/`offline` events).

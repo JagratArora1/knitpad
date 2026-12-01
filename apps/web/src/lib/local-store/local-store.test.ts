@@ -132,6 +132,20 @@ describe('LocalStore reference counting', () => {
     await second.destroy();
   });
 
+  it('reuses a doc reopened before the close delay ends (StrictMode remount)', async () => {
+    const spy = spyPersistence();
+    const store = createLocalStore(spy.factory, { closeDelayMs: 50 });
+    const first = store.openDoc(NOTE);
+    const released = first.destroy();
+    const second = store.openDoc(NOTE);
+    await released;
+    expect(second.doc).toBe(first.doc);
+    expect(spy.created).toEqual([NOTE]);
+    expect(spy.destroyed).toEqual([]);
+    await second.destroy();
+    expect(spy.destroyed).toEqual([NOTE]);
+  });
+
   it('reports a storage that cannot open through whenSynced, and still closes cleanly', async () => {
     const failing: PersistenceFactory = () => ({
       whenSynced: Promise.reject(new Error('IndexedDB is unavailable')),
