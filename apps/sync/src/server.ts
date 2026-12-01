@@ -85,6 +85,22 @@ export function createSyncServer(
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
       return Promise.reject();
     },
+    websocketOptions: { maxPayload: config.maxMessageBytes },
+    // Browsers always send Origin: refuse pages from other sites before the upgrade (D34). A client
+    // without Origin isn't a browser and could claim any origin, so the token check is what guards it.
+    onUpgrade: ({ request, socket }) => {
+      const origin = request.headers.origin;
+      if (origin === undefined || config.allowedOrigins.includes(origin)) return Promise.resolve();
+      logger.info({ reason: 'origin-not-allowed' }, 'upgrade refused');
+      const upgradeSocket = socket as { write(data: string): void; destroy(): void };
+      upgradeSocket.write(
+        'HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n',
+      );
+      upgradeSocket.destroy();
+      // Hocuspocus convention: rejecting with no error stops the upgrade without logging an error.
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      return Promise.reject();
+    },
     // Every connection must present a valid connect token for the document's workspace (D32).
     // Viewers are read-only: Hocuspocus drops their document updates.
     onAuthenticate: async ({ token, documentName, connectionConfig, socketId }) => {

@@ -447,3 +447,14 @@ on or before 2026-11-09, see CLAUDE.md).
   `NODE_ENV=production`, so it can't ship by accident. CORS headers are sent only for
   `ALLOWED_ORIGINS`, so other sites' pages can't read a token from a developer's local server.
   M4 replaces it with `/auth/token` behind a real session.
+
+## D34. Origin check at the WebSocket upgrade, and a message size cap (M2)
+
+- **Date:** 2026-12-01
+- **Decision:** `onUpgrade` refuses an upgrade whose `Origin` isn't in `ALLOWED_ORIGINS` with a raw
+  `403 Forbidden` and closes the socket, before any WebSocket exists. A request without `Origin` is
+  let through: browsers always send it, and the check exists to stop other sites' pages from using
+  a visitor's browser; non-browser clients could claim any origin, so the connect token (D32) is
+  what guards them. `websocketOptions.maxPayload` comes from `SYNC_MAX_MESSAGE_BYTES` (default
+  4 MiB, enough for a long note's first sync); a larger message closes the connection with 1009
+  before anything parses it. Both are tested on a real server with raw upgrade requests.

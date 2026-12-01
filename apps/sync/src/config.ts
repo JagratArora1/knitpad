@@ -21,6 +21,16 @@ const EnvSchema = z.object({
   JWT_SECRET: z
     .string({ error: 'JWT_SECRET is required' })
     .min(32, 'JWT_SECRET must be at least 32 characters'),
+  /**
+   * Largest WebSocket message accepted, in bytes (D34). Applies before authentication, so one huge
+   * message can't tie up the server. Default 4 MiB, room for a long note's first sync.
+   */
+  SYNC_MAX_MESSAGE_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1024)
+    .max(64 * 1024 * 1024)
+    .default(4 * 1024 * 1024),
   /** `true` enables POST /dev/token (D33). Refused when NODE_ENV=production. */
   DEV_AUTH: z.enum(['true', 'false']).default('false'),
   NODE_ENV: z.string().optional(),
@@ -37,6 +47,7 @@ export interface SyncConfig {
   /** Whether POST /dev/token is enabled (development only). */
   devAuth: boolean;
   allowedOrigins: string[];
+  maxMessageBytes: number;
 }
 
 export class ConfigError extends Error {
@@ -63,6 +74,7 @@ export function loadConfig(env: Record<string, string | undefined>): SyncConfig 
         : { kind: 'sqlite', path: parsed.SQLITE_PATH },
     jwtSecret: parsed.JWT_SECRET,
     devAuth: devAuthAllowed(parsed.DEV_AUTH === 'true', parsed.NODE_ENV),
+    maxMessageBytes: parsed.SYNC_MAX_MESSAGE_BYTES,
     allowedOrigins: parsed.ALLOWED_ORIGINS.split(',')
       .map((origin) => origin.trim())
       .filter((origin) => origin.length > 0),

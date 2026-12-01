@@ -18,9 +18,10 @@
 
 ## Next task (exact)
 
-M2, fourth box: check `Origin` against `ALLOWED_ORIGINS` on the WebSocket upgrade and cap
-`websocketOptions.maxPayload`; tests for a rejected origin. Done before it this session: the document store
-(D31), connect-token auth with read-only viewers (D32), and `POST /dev/token` for development (D33).
+M2, fifth box: the sync client in the web app: one shared `HocuspocusProviderWebsocket`, one
+`HocuspocusProvider` per open doc attached after IndexedDB `whenSynced`, an async token getter (dev token
+for now), connection status in the UI; `VITE_SYNC_URL` unset means local-only. Done this session before it:
+document store (D31), connect-token auth (D32), `/dev/token` (D33), origin check and message cap (D34).
 
 ## Open issues
 
