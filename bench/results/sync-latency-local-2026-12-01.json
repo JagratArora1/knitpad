@@ -1,0 +1,25 @@
+{
+  "benchmark": "sync-latency-local",
+  "description": "Edit on client A to observed on client B, one sync server, localhost, sequential",
+  "date": "2026-12-01T11:11:10.056Z",
+  "n": 1000,
+  "warmup": 20,
+  "unit": "ms",
+  "p50": 1.578,
+  "p95": 3.162,
+  "p99": 4.37,
+  "min": 0.718,
+  "max": 7.261,
+  "mean": 1.736,
+  "machine": {
+    "platform": "win32 10.0.26300",
+    "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz",
+    "cores": 8,
+    "memoryGiB": 16,
+    "node": "v24.22.1"
+  },
+  "versions": {
+    "yjs": "13.6.33",
+    "hocuspocus": "4.8.0"
+  }
+}

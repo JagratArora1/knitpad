@@ -499,3 +499,15 @@ on or before 2026-11-09, see CLAUDE.md).
   still pass). `collaboration.spec.ts` uses two browser contexts as two people: B opens A's note
   by URL and gets the text and title, B's reply reaches A, and each sees the other's avatar and
   A sees B's named caret. It passed three repeated runs on 2026-12-01.
+
+## D38. Sync latency benchmark method, and M2's first measured numbers
+
+- **Date:** 2026-12-01
+- **Decision:** `npm run bench:sync-latency` (`bench/sync-latency.ts`) starts a real sync server on
+  port 0 with in-memory SQLite, connects two providers over localhost, and measures 1,000
+  sequential round trips: an append on client A until client B's text ends with it (20 warm-up
+  edits first). It writes p50, p95, p99, min, max and mean with the machine and library versions
+  to `bench/results/sync-latency-local-<date>.json`. Docs may quote only these files.
+- **First result (2026-12-01, Intel Core i5-10310U, 8 threads, 16 GiB, Windows 11, Node 24.22.1):**
+  p50 1.578 ms, p95 3.162 ms, p99 4.37 ms. This is a localhost floor (no network, one tiny edit at a
+  time); deployed numbers with real networks are M7 and M8 work.

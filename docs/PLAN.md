@@ -56,7 +56,7 @@ Install at start: `@fontsource-variable/geist` and `@fontsource-variable/fraunce
 - [x] Screens: header bar with the logo mark and a status pill; start page with a headline, an animated knit-line mark and an honest feature list (working now vs coming); workspace with a surface sidebar and a centred writing canvas; floating toolbar; illustrated empty state; restyled toasts and the storage warning.
 - [x] Review: desktop and 375 px screenshots in light and dark; unit and e2e tests and the axe check still pass.
 
-## M2. Sync server, live collaboration, presence and cursors
+## M2. Sync server, live collaboration, presence and cursors ✅
 
 **Goal:** two browsers editing the same note see each other's changes and cursors live; the server
 persists documents and only accepts authenticated connections.
@@ -71,7 +71,7 @@ Install at start: nothing new expected (verify `@hocuspocus/*` 4.8.0 still curre
 - [x] Presence: local identity (random name and color, stored in `localStorage` until M4 accounts); `CollaborationCaret` with name labels; avatar stack of users in the doc with accessible names.
 - [x] Integration test (Vitest, Node 24 global WebSocket): two providers against a real server on port 0 converge; awareness state reaches the other side.
 - [x] E2E: two browser contexts on one note see each other's typing and caret labels.
-- [ ] Baseline latency script (`bench/sync-latency.ts`): edit on client A to observed on client B over localhost, N=1000, write p50/p95 JSON to `bench/results/` with machine info. No numbers in docs until this runs.
+- [x] Baseline latency script (`bench/sync-latency.ts`): edit on client A to observed on client B over localhost, N=1000, write p50/p95 JSON to `bench/results/` with machine info. No numbers in docs until this runs.
 
 **Acceptance:**
 

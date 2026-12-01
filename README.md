@@ -23,8 +23,8 @@ same document when they land, with no "conflict" dialog and no lost work.
 | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                                    | Notes working (M1); boards planned (M4)              |
 | Fully usable offline: installable PWA with IndexedDB persistence                                          | Working (M1), tested offline in Playwright           |
-| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Planned (M2–M3); convergence smoke tests in M0       |
-| Live collaboration with presence, cursors and avatars                                                     | Planned (M2)                                         |
+| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Sync working (M2); partition proofs in M3            |
+| Live collaboration with presence, cursors and avatars                                                     | Working (M2) with a local sync server; hosted in M8  |
 | Share links with view or edit permission, enforced on the server                                          | Planned (M4); permission model in M0                 |
 | Version history and snapshots with restore; per-user undo and redo                                        | Planned (M5)                                         |
 | On-device semantic search with WebGPU (transformers.js, WASM fallback); note text never leaves the device | Planned (M6, stretch)                                |
