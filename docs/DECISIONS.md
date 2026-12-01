@@ -262,3 +262,20 @@ on or before 2026-11-09, see CLAUDE.md).
   and the Apple touch icon from the SVG logo, so the icons stay in step with one source file.
 - **Why:** M1's PWA polish needs PNG icons (several install surfaces ignore SVG icons), and the tool
   is maintained by the vite-plugin-pwa project already in use.
+
+## D22. Local workspaces: the default one, the index doc's name, and route guards (M1)
+
+- **Date:** 2026-12-01
+- **Decision:**
+  - The first visit to `/` creates this device's default workspace id (`createId()`) and keeps it
+    in `localStorage` (`knitpad:default-workspace`); if storage is blocked, the id lasts the session.
+    The start page links to it ("Open my notes") rather than redirecting, so `/` stays a real page.
+  - A workspace's index doc is `ws/<workspaceId>/workspace/<workspaceId>`: the doc id repeats the
+    workspace id, so the name fits the shared naming scheme without a second id to remember.
+  - Route params are checked with `isValidId` in `beforeLoad`, which throws TanStack Router's
+    `notFound()`. ESLint's `only-throw-error` allows exactly that type (`NotFoundError` from
+    `@tanstack/router-core`), not plain objects in general.
+  - The app's LocalStore keeps a doc open for 2 s after its last view closes (`CLOSE_DELAY_MS`), so
+    StrictMode remounts and quick switches between notes reuse one Y.Doc and IndexedDB connection.
+  - The LocalStore reaches components through router context and `LocalStoreProvider`, so tests run
+    the real routes on `memoryPersistence`, which is also the in-memory fallback of a later M1 task.

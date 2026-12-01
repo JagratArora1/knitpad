@@ -4,9 +4,11 @@ import { WORKSPACE_FIELDS } from './schema.ts';
 import {
   addDocEntry,
   deleteDocEntry,
+  ensureWorkspaceMeta,
   listDocEntries,
   MAX_TITLE_LENGTH,
   readDocEntry,
+  readWorkspaceName,
   renameDocEntry,
   restoreDocEntry,
 } from './workspace-index.ts';
@@ -141,5 +143,16 @@ describe('workspace index convergence', () => {
     const titles = [a, b, c].map((doc) => readDocEntry(doc, A_ID)?.title);
     expect(new Set(titles).size).toBe(1);
     expect(['Alpha', 'Bravo', 'Charlie']).toContain(titles[0]);
+  });
+});
+
+describe('workspace meta', () => {
+  it('is set once, on first open', () => {
+    const ws = new Y.Doc();
+    expect(readWorkspaceName(ws)).toBe('');
+    ensureWorkspaceMeta(ws, { name: 'My notes', createdAt: 1 }, LOCAL);
+    ensureWorkspaceMeta(ws, { name: 'Other', createdAt: 2 }, LOCAL);
+    expect(readWorkspaceName(ws)).toBe('My notes');
+    expect(ws.getMap(WORKSPACE_FIELDS.meta).get('createdAt')).toBe(1);
   });
 });

@@ -38,6 +38,14 @@ export default defineConfig([
       ],
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: false }],
+      // TanStack Router's documented way to show the not-found page from a loader is
+      // `throw notFound()`, which throws a plain object; allow exactly that type (D22).
+      '@typescript-eslint/only-throw-error': [
+        'error',
+        {
+          allow: [{ from: 'package', package: '@tanstack/router-core', name: 'NotFoundError' }],
+        },
+      ],
       eqeqeq: ['error', 'always'],
       'no-console': 'error',
     },

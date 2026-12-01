@@ -145,3 +145,28 @@ export function listDocEntries(
     (a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
 }
+
+const META_KEYS = { name: 'name', createdAt: 'createdAt' } as const;
+
+/**
+ * Gives a workspace its name and creation time the first time it is opened. Does nothing if they
+ * are already set (by this device earlier, or by another device: the merge keeps one of each).
+ */
+export function ensureWorkspaceMeta(
+  workspace: Y.Doc,
+  defaults: { name: string; createdAt: number },
+  origin: unknown,
+): void {
+  const meta = workspace.getMap<unknown>(WORKSPACE_FIELDS.meta);
+  if (meta.has(META_KEYS.createdAt)) return;
+  workspace.transact(() => {
+    meta.set(META_KEYS.name, normaliseTitle(defaults.name));
+    meta.set(META_KEYS.createdAt, defaults.createdAt);
+  }, origin);
+}
+
+/** The workspace's name, or an empty string if it has none yet. */
+export function readWorkspaceName(workspace: Y.Doc): string {
+  const name = workspace.getMap<unknown>(WORKSPACE_FIELDS.meta).get(META_KEYS.name);
+  return typeof name === 'string' ? name : '';
+}
