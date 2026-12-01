@@ -16,7 +16,7 @@ afterEach(() => {
 describe('OnlineStatus', () => {
   it('follows the browser going offline and back online', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
-    render(<OnlineStatus />);
+    render(<OnlineStatus sync={null} />);
     expect(screen.getByRole('status')).toHaveTextContent('Online');
 
     act(() => setOnline(false));

@@ -458,3 +458,19 @@ on or before 2026-11-09, see CLAUDE.md).
   what guards them. `websocketOptions.maxPayload` comes from `SYNC_MAX_MESSAGE_BYTES` (default
   4 MiB, enough for a long note's first sync); a larger message closes the connection with 1009
   before anything parses it. Both are tested on a real server with raw upgrade requests.
+
+## D35. The web sync client: one socket, a provider per open doc, attached by the LocalStore (M2)
+
+- **Date:** 2026-12-01
+- **Decision:** `apps/web/src/lib/sync`: with `VITE_SYNC_URL` set, `createSyncClient` opens one
+  `HocuspocusProviderWebsocket` (on first use) and gives each open document its own
+  `HocuspocusProvider` on it. The LocalStore's new `attach` option starts sync once per open doc,
+  after IndexedDB's `whenSynced` (so the first exchange only sends what the server lacks), and
+  stops it when the doc closes; two views of a note never create two providers. Tokens come from
+  `/dev/token` (D33) with a stable per-browser user id, cached per workspace until a minute before
+  expiry; M4 swaps the getter for the session's `/auth/token`. The header pill shows Synced,
+  Connecting…, Reconnecting… or Offline. Unset `VITE_SYNC_URL` keeps the app local-only, which is
+  what production runs until the sync server is deployed (M8).
+- **Checked live on 2026-12-01:** two Playwright browser contexts against a real sync server: a note
+  created and typed in one appeared, with its title (the workspace index syncs too), in the other,
+  and a reply typed there came back. The automated two-context e2e is M2's eighth task.

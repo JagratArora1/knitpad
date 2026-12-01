@@ -15,6 +15,8 @@ import {
   type StorageHealth,
 } from './lib/local-store/durable-persistence.ts';
 import { createLocalStore, type LocalStore } from './lib/local-store/index.ts';
+import { devTokenGetter, localUserId } from './lib/sync/dev-token.ts';
+import { createSyncClient, type SyncStatusSource } from './lib/sync/sync-client.ts';
 import { HomePage } from './routes/home.tsx';
 import { NotFoundPage } from './routes/not-found.tsx';
 import { RootLayout } from './routes/root-layout.tsx';
@@ -31,6 +33,8 @@ export interface RouterContext {
   localStore: LocalStore;
   /** Whether docs are kept in IndexedDB or, after a failure, only in memory. */
   storageHealth: StorageHealth;
+  /** The sync connection's state, or null when the app runs local-only (no VITE_SYNC_URL). */
+  syncStatus: SyncStatusSource | null;
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -77,20 +81,40 @@ const routeTree = rootRoute.addChildren([
 /** A doc closed this recently is reused if reopened (StrictMode, quick switches between notes). */
 export const CLOSE_DELAY_MS = 2000;
 
-export function createAppRouter(
-  options: { history?: RouterHistory; localStore?: LocalStore; storageHealth?: StorageHealth } = {},
-) {
+export interface AppRouterOptions {
+  history?: RouterHistory;
+  localStore?: LocalStore;
+  storageHealth?: StorageHealth;
+  syncStatus?: SyncStatusSource | null;
+  /** The sync server's WebSocket URL; default `VITE_SYNC_URL` (unset: local-only). */
+  syncUrl?: string;
+}
+
+export function createAppRouter(options: AppRouterOptions = {}) {
   let context: RouterContext;
   if (options.localStore === undefined) {
     const durable = durablePersistence();
+    const syncUrl = options.syncUrl ?? import.meta.env.VITE_SYNC_URL;
+    const sync =
+      syncUrl === undefined || syncUrl === ''
+        ? null
+        : createSyncClient({
+            url: syncUrl,
+            getToken: devTokenGetter({ syncUrl, userId: localUserId() }),
+          });
     context = {
-      localStore: createLocalStore(durable.factory, { closeDelayMs: CLOSE_DELAY_MS }),
+      localStore: createLocalStore(durable.factory, {
+        closeDelayMs: CLOSE_DELAY_MS,
+        ...(sync === null ? {} : { attach: sync.attach }),
+      }),
       storageHealth: durable.health,
+      syncStatus: sync?.status ?? null,
     };
   } else {
     context = {
       localStore: options.localStore,
       storageHealth: options.storageHealth ?? PERSISTENT_HEALTH,
+      syncStatus: options.syncStatus ?? null,
     };
   }
   return createRouter({

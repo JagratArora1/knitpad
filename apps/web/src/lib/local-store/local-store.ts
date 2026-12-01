@@ -69,6 +69,9 @@ interface Entry {
   refs: number;
   /** Set while the last handle is released but the doc is not closed yet (see `closeDelayMs`). */
   pendingClose?: { timer: ReturnType<typeof setTimeout>; done: () => void };
+  /** Stops syncing this doc, once `attach` has started it. */
+  detach?: () => void;
+  closed?: boolean;
 }
 
 export interface LocalStoreOptions {
@@ -78,6 +81,11 @@ export interface LocalStoreOptions {
    * keeps one Y.Doc and one IndexedDB connection. Default 0: closed on the next macrotask.
    */
   readonly closeDelayMs?: number;
+  /**
+   * Starts syncing a doc once its stored state is loaded (M2); returns a function that stops it.
+   * Called once per open doc, however many views share it. Absent: local-only.
+   */
+  readonly attach?: (name: string, doc: Y.Doc) => () => void;
 }
 
 export function createLocalStore(
@@ -106,11 +114,26 @@ export function createLocalStore(
     whenSynced.catch(() => undefined);
     const entry: Entry = { doc, persistence, whenSynced, refs: 1 };
     entries.set(name, entry);
+    const attach = options.attach;
+    if (attach !== undefined) {
+      // Sync starts after IndexedDB has loaded the doc, so the first exchange with the server only
+      // sends what the server lacks (ARCHITECTURE, Connect, authenticate, sync).
+      void whenSynced.then(
+        () => {
+          if (entry.closed !== true) entry.detach = attach(name, doc);
+        },
+        () => {
+          // Storage failed to open: the durable persistence falls back first; nothing to sync here.
+        },
+      );
+    }
     return entry;
   }
 
   async function close(name: string, entry: Entry): Promise<void> {
     if (entries.get(name) === entry) entries.delete(name);
+    entry.closed = true;
+    entry.detach?.();
     try {
       await entry.persistence.destroy();
     } finally {

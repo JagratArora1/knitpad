@@ -67,7 +67,7 @@ Install at start: nothing new expected (verify `@hocuspocus/*` 4.8.0 still curre
 - [x] JWT verification in `onAuthenticate` (jose, HS256, `alg` pinned, `exp` required); parse doc name with `parseDocName`; deny unknown workspaces; set `connectionConfig.readOnly` for viewers. Make `JWT_SECRET` required. Tests: valid, expired, bad signature, malformed doc name, viewer write is not applied.
 - [x] Dev-only token issuance: `POST /dev/token` enabled only when `DEV_AUTH=true` and `NODE_ENV !== 'production'` (server refuses to start otherwise); add `DEV_AUTH` to `.env.example`; tests.
 - [x] Origin allow-list on upgrade (`ALLOWED_ORIGINS`) and `websocketOptions.maxPayload`; tests for rejected origin.
-- [ ] Sync client: one shared `HocuspocusProviderWebsocket`, one `HocuspocusProvider` per open doc, attached after IndexedDB `whenSynced`; async token getter; connection status in the UI. `VITE_SYNC_URL` unset means local-only.
+- [x] Sync client: one shared `HocuspocusProviderWebsocket`, one `HocuspocusProvider` per open doc, attached after IndexedDB `whenSynced`; async token getter; connection status in the UI. `VITE_SYNC_URL` unset means local-only.
 - [ ] Presence: local identity (random name and color, stored in `localStorage` until M4 accounts); `CollaborationCaret` with name labels; avatar stack of users in the doc with accessible names.
 - [ ] Integration test (Vitest, Node 24 global WebSocket): two providers against a real server on port 0 converge; awareness state reaches the other side.
 - [ ] E2E: two browser contexts on one note see each other's typing and caret labels.

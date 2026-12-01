@@ -18,10 +18,10 @@
 
 ## Next task (exact)
 
-M2, fifth box: the sync client in the web app: one shared `HocuspocusProviderWebsocket`, one
-`HocuspocusProvider` per open doc attached after IndexedDB `whenSynced`, an async token getter (dev token
-for now), connection status in the UI; `VITE_SYNC_URL` unset means local-only. Done this session before it:
-document store (D31), connect-token auth (D32), `/dev/token` (D33), origin check and message cap (D34).
+M2, sixth box: presence. A local identity (random name and colour in `localStorage` until M4), the
+`CollaborationCaret` extension with name labels, and an accessible avatar stack of the people in a note.
+Done this session: document store (D31), connect-token auth (D32), `/dev/token` (D33), origin check and
+message cap (D34), and the web sync client (D35), checked live with two browser sessions.
 
 ## Open issues
 
