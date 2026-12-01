@@ -6,8 +6,8 @@ export type StorageMode = 'persistent' | 'memory';
 
 /** A live view of the storage mode, for the warning banner (useSyncExternalStore-shaped). */
 export interface StorageHealth {
-  subscribe(listener: () => void): () => void;
-  getSnapshot(): StorageMode;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly getSnapshot: () => StorageMode;
 }
 
 /** The subset of `navigator.storage` used here, so tests can pass a fake. */
@@ -52,13 +52,13 @@ export function durablePersistence(options: DurablePersistenceOptions = {}): {
   let mode: StorageMode = 'persistent';
   const listeners = new Set<() => void>();
   const health: StorageHealth = {
-    subscribe(listener) {
+    subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     getSnapshot: () => mode,
   };
-  function useMemory(): void {
+  function switchToMemory(): void {
     if (mode === 'memory') return;
     mode = 'memory';
     for (const listener of listeners) listener();
@@ -81,7 +81,7 @@ export function durablePersistence(options: DurablePersistenceOptions = {}): {
   const factory: PersistenceFactory = (name, doc) => {
     const usable = primaryUsable();
     let active: Persistence = usable ? primary(name, doc) : fallback(name, doc);
-    if (!usable) useMemory();
+    if (!usable) switchToMemory();
     const loadedFrom = new Set<unknown>([active.origin ?? active]);
 
     const onUpdate = (_update: Uint8Array, origin: unknown): void => {
@@ -97,7 +97,7 @@ export function durablePersistence(options: DurablePersistenceOptions = {}): {
       const failed = active;
       active = fallback(name, doc);
       loadedFrom.add(active.origin ?? active);
-      useMemory();
+      switchToMemory();
       try {
         await failed.destroy();
       } catch {
