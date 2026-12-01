@@ -437,3 +437,13 @@ on or before 2026-11-09, see CLAUDE.md).
   roles up in the database and keeps `ws`/`role` for share-link guests. Refusals are logged with a
   fixed reason code (`missing`, `expired`, `invalid`, `too-long-lived`, `bad-claims`,
   `bad-document-name`, `no-access`), never with the token.
+
+## D33. A development-only token endpoint (M2)
+
+- **Date:** 2026-12-01
+- **Decision:** With `DEV_AUTH=true`, the sync server answers `POST /dev/token` with a connect token
+  (`{ workspaceId, role = owner, userId?, name? }`, zod-validated, 4 KB body limit) so the web app
+  can sync before accounts (M4). It is off by default; `loadConfig` refuses `DEV_AUTH=true` with
+  `NODE_ENV=production`, so it can't ship by accident. CORS headers are sent only for
+  `ALLOWED_ORIGINS`, so other sites' pages can't read a token from a developer's local server.
+  M4 replaces it with `/auth/token` behind a real session.

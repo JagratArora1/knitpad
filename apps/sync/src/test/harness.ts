@@ -11,16 +11,22 @@ import { TEST_JWT_SECRET } from './secrets.ts';
 /** Starts a real sync server on a free port, storing documents in `sqlitePath`. */
 export async function startServer(
   sqlitePath = ':memory:',
-): Promise<{ server: SyncServer; url: string }> {
+  extraEnv: Record<string, string> = {},
+): Promise<{ server: SyncServer; url: string; httpUrl: string }> {
   const config = loadConfig({
     SYNC_HOST: '127.0.0.1',
     SYNC_PORT: '0',
     LOG_LEVEL: 'silent',
     JWT_SECRET: TEST_JWT_SECRET,
+    ...extraEnv,
   });
   const server = createSyncServer(config, createLogger(config), createSqliteStore(sqlitePath));
   const { port } = await server.start();
-  return { server, url: `ws://127.0.0.1:${String(port)}` };
+  return {
+    server,
+    url: `ws://127.0.0.1:${String(port)}`,
+    httpUrl: `http://127.0.0.1:${String(port)}`,
+  };
 }
 
 /** A token for `workspaceId` with `role`, signed with the test secret. */

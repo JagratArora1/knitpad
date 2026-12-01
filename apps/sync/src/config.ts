@@ -21,6 +21,9 @@ const EnvSchema = z.object({
   JWT_SECRET: z
     .string({ error: 'JWT_SECRET is required' })
     .min(32, 'JWT_SECRET must be at least 32 characters'),
+  /** `true` enables POST /dev/token (D33). Refused when NODE_ENV=production. */
+  DEV_AUTH: z.enum(['true', 'false']).default('false'),
+  NODE_ENV: z.string().optional(),
   /** Comma-separated list of origins allowed to open WebSocket connections (used from M2). */
   ALLOWED_ORIGINS: z.string().default('http://localhost:5173,http://localhost:4173'),
 });
@@ -31,6 +34,8 @@ export interface SyncConfig {
   logLevel: z.infer<typeof EnvSchema>['LOG_LEVEL'];
   storage: { kind: 'sqlite'; path: string } | { kind: 'postgres'; url: string };
   jwtSecret: string;
+  /** Whether POST /dev/token is enabled (development only). */
+  devAuth: boolean;
   allowedOrigins: string[];
 }
 
@@ -57,6 +62,7 @@ export function loadConfig(env: Record<string, string | undefined>): SyncConfig 
         ? { kind: 'postgres', url: requireDatabaseUrl(parsed.DATABASE_URL) }
         : { kind: 'sqlite', path: parsed.SQLITE_PATH },
     jwtSecret: parsed.JWT_SECRET,
+    devAuth: devAuthAllowed(parsed.DEV_AUTH === 'true', parsed.NODE_ENV),
     allowedOrigins: parsed.ALLOWED_ORIGINS.split(',')
       .map((origin) => origin.trim())
       .filter((origin) => origin.length > 0),
@@ -70,4 +76,13 @@ function requireDatabaseUrl(url: string | undefined): string {
     );
   }
   return url;
+}
+
+function devAuthAllowed(devAuth: boolean, nodeEnv: string | undefined): boolean {
+  if (devAuth && nodeEnv === 'production') {
+    throw new ConfigError(
+      'invalid sync server configuration: DEV_AUTH=true is not allowed when NODE_ENV=production',
+    );
+  }
+  return devAuth;
 }

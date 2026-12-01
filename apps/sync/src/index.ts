@@ -9,7 +9,10 @@ const store = await openDocumentStore(config.storage);
 const sync = createSyncServer(config, logger, store);
 
 const { port } = await sync.start();
-logger.info({ host: config.host, port, storage: config.storage.kind }, 'sync server listening');
+logger.info(
+  { host: config.host, port, storage: config.storage.kind, devAuth: config.devAuth },
+  'sync server listening',
+);
 
 let stopping = false;
 function shutdown(signal: NodeJS.Signals): void {

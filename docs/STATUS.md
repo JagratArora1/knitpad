@@ -18,9 +18,9 @@
 
 ## Next task (exact)
 
-M2, third box: dev-only token issuance, `POST /dev/token`, enabled only when `DEV_AUTH=true` and
-`NODE_ENV !== 'production'` (the server refuses to start otherwise); `DEV_AUTH` in `.env.example`; tests.
-Done before it: the document store (D31) and connect-token auth with server-side read-only viewers (D32).
+M2, fourth box: check `Origin` against `ALLOWED_ORIGINS` on the WebSocket upgrade and cap
+`websocketOptions.maxPayload`; tests for a rejected origin. Done before it this session: the document store
+(D31), connect-token auth with read-only viewers (D32), and `POST /dev/token` for development (D33).
 
 ## Open issues
 

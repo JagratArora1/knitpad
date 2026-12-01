@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Database } from '@hocuspocus/extension-database';
 import { Server } from '@hocuspocus/server';
 import { authorizeConnection, denialReason, type ConnectionContext } from './auth/authorize.ts';
+import { DEV_TOKEN_PATH, handleDevToken } from './auth/dev-token.ts';
 import type { SyncConfig } from './config.ts';
 import type { Logger } from './logger.ts';
 import type { DocumentStore } from './store/document-store.ts';
@@ -28,10 +29,15 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
 }
 
 /**
- * Answers every plain HTTP request: GET /health, otherwise 404.
+ * Answers every plain HTTP request: GET /health, POST /dev/token when enabled (D33), otherwise 404.
  * WebSocket upgrades never reach this function; Hocuspocus handles them.
  */
-function handleHttp(request: IncomingMessage, response: ServerResponse, startedAt: number): void {
+async function handleHttp(
+  request: IncomingMessage,
+  response: ServerResponse,
+  startedAt: number,
+  config: SyncConfig,
+): Promise<void> {
   const path = new URL(request.url ?? '/', 'http://localhost').pathname;
   if (path === '/health' && (request.method === 'GET' || request.method === 'HEAD')) {
     const body: HealthBody = {
@@ -40,6 +46,13 @@ function handleHttp(request: IncomingMessage, response: ServerResponse, startedA
       uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
     };
     sendJson(response, 200, body);
+    return;
+  }
+  if (path === DEV_TOKEN_PATH && config.devAuth) {
+    await handleDevToken(request, response, {
+      secret: config.jwtSecret,
+      allowedOrigins: config.allowedOrigins,
+    });
     return;
   }
   sendJson(response, 404, { error: 'not_found' });
@@ -65,8 +78,8 @@ export function createSyncServer(
     quiet: true,
     // index.ts owns signal handling so shutdown is logged and ordered.
     stopOnSignals: false,
-    onRequest: ({ request, response }) => {
-      handleHttp(request, response, startedAt);
+    onRequest: async ({ request, response }) => {
+      await handleHttp(request, response, startedAt, config);
       // Hocuspocus convention: rejecting with no error stops later hooks and
       // the default "Welcome to Hocuspocus!" response, without logging an error.
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
