@@ -36,6 +36,9 @@ jobs:
         run: node --version && npm --version
       - run: npm ci
       - run: npm run check
+        env:
+          # Runs per fast-check property (M3, D42); locally the default is 100.
+          FC_RUNS: '200'
 
   e2e:
     name: Playwright end-to-end

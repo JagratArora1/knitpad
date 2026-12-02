@@ -566,3 +566,22 @@ git push`; GitHub then marks the PR merged. Found on PR #1: Vercel's Hobby plan 
   their logs show only IDs, counts, token use and cost (checked on a private-repo run,
   2026-11-28). Findings and code appear only on the knitpad PR. Triage uses codewarden's OpenAI
   budget (lifetime cap US$2; about US$0.0015 per finding in the trial).
+
+## D42. Property tests on raw Yjs: a lossy network model, two invariants (M3)
+
+- **Date:** 2026-12-02
+- **Decision:** `apps/web/src/lib/sync/yjs-convergence.property.test.ts` runs fast-check scenarios of
+  2 to 4 replicas (fixed client IDs, so tie-breaks replay) making up to 60 random steps: text
+  insert and delete (including multi-byte and astral characters such as 🧶), map set and delete,
+  array insert and delete, and deliveries. Every replica records each update it emits, its own and
+  relayed ones; a delivery sends any of the sender's updates in any order, with repeats, so pairs
+  that never deliver are partitions and late dependencies exercise Yjs's pending queue. A final
+  full exchange (oldest first or newest first) follows.
+- **Invariants:** identical text, map and array JSON and state vectors on every replica, with no
+  pending structs or deletes; re-applying every update to every replica emits no update and
+  changes neither the JSON nor the state vector.
+- **Runs and replay:** `FC_RUNS` (default 100; CI sets 200); a failure prints fast-check's seed,
+  path and shrunk counterexample, and `FC_SEED` plus `FC_PATH` replay it (`apps/web/src/test/property.ts`).
+- **Checked that it can fail:** with one direction of the final exchange left out, both properties
+  failed within 2 runs and shrank to a single insert (2026-12-02). 200 runs of each take about
+  1 s on Jagrat's PC.
