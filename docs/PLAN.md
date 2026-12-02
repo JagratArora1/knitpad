@@ -88,7 +88,7 @@ Install at start: `fast-check`.
 - [x] Property tests (Vitest + fast-check) on raw Yjs: 2–4 replicas, random ops (text insert/delete, map set/delete, array insert/delete), random partitions and delivery orders including duplicates. Invariants: identical JSON after full exchange; re-applying updates is a no-op. Seeds printed on failure; `FC_RUNS` env controls runs (CI 200).
 - [x] Property tests on the editor layer: headless TipTap editors (jsdom) on separate Y.Docs apply random commands (insert, delete ranges, toggle marks, split/join blocks), exchange updates, assert identical `editor.getJSON()`.
 - [x] Test hook: in non-production builds expose `window.__knitpad` (doc JSON, state-vector hash) for Playwright; excluded from the production bundle (assert in a test).
-- [ ] Playwright convergence suite (`e2e/tests/convergence.spec.ts`): 3 contexts open one note; all go offline; each makes different overlapping edits (start, middle, end, overlapping delete, formatting); reconnect in a random order; assert identical document JSON in all three. Repeat with the server restarted while clients are offline.
+- [x] Playwright convergence suite (`e2e/tests/convergence.spec.ts`): 3 contexts open one note; all go offline; each makes different overlapping edits (start, middle, end, overlapping delete, formatting); reconnect in a random order; assert identical document JSON in all three. Repeat with the server restarted while clients are offline.
 - [ ] Long-divergence scenario: one client offline through 500+ remote edits, then reconnects; converges; measure reconnect sync time.
 - [ ] ARCHITECTURE: document what convergence guarantees and what it does not (intent, e.g. concurrent format and delete).
 

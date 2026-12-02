@@ -6,7 +6,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const MARKERS = ['__knitpad', 'knitpad-test-hook'];
+const MARKERS = ['__knitpad', 'knitpad-test-hook', 'knitpad:test-sync-url'];
 const dist = path.resolve(process.argv[2] ?? 'apps/web/dist');
 
 /** Prints a line to stderr and exits with status 1. */

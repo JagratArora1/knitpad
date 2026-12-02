@@ -6,21 +6,21 @@
 
 ## This session (2026-12-02)
 
-- M3 started: `fast-check` 4.10.2 (D40). Sync status (D39): "All changes synced", "Syncing…" (after 800 ms)
-  or "Offline, N changes not synced"; screen readers hear it without the count; unit and e2e tests.
-- codewarden reviews each PR (D41); Vercel blocks noreply-author commits, so merges fast-forward `main`.
+- `fast-check` 4.10.2 (D40). Sync status (D39): "All changes synced", "Syncing…" or "Offline, N changes not
+  synced". codewarden reviews each PR (D41); merges fast-forward `main` (Vercel blocks noreply authors).
 - Property tests on raw Yjs (D42): random edits, partitions, reordering, duplicates; identical JSON, nothing
   pending, re-applying is a no-op. `FC_RUNS` (CI 200); `FC_SEED`/`FC_PATH` replay a failure.
 - Editor property tests (D43) found a real bug: TipTap's select-all-and-delete reset fired on a remote change
   and turned headings into paragraphs; fixed with `KeepRemoteBlocks`, with a regression test.
 - Test hook `window.__knitpad` (D44): only in builds with `KNITPAD_TEST_HOOK=1` (Playwright's); `check:bundle`
   and the deploy smoke check assert production bundles don't have it.
+- Convergence e2e (D45): 3 people offline, overlapping edits, random reconnect order, plus a killed and
+  restarted server; 20/20 runs passed locally. The app now reconnects at once on the `online` event.
 
 ## Next task (exact)
 
-M3, fifth box: `e2e/tests/convergence.spec.ts`: 3 contexts on one note go offline, make overlapping edits
-(start, middle, end, overlapping delete, formatting), reconnect in a random order, and end with identical
-JSON (via `readNote`); repeat with the sync server restarted while they are offline.
+M3, sixth box: long divergence (one client offline through 500+ remote edits, reconnects, converges;
+measure reconnect sync time). `apps/sync/src/long-divergence.test.ts` is written and passes; add the bench.
 
 ## Open issues
 
@@ -32,7 +32,7 @@ JSON (via `readNote`); repeat with the sync server restarted while they are offl
 
 ## Last verified (2026-12-02)
 
-- `npm run check:all` locally before each M3 PR; CI and codewarden green on PRs #1 to #3.
+- `npm run check:all` locally before each M3 PR; CI and codewarden green on PRs #1 to #4.
 
 ## Jagrat must do or decide
 

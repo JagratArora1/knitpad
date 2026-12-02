@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { SYNC_HTTP_URL, SYNC_PORT, WEB_URL } from './env.ts';
+import { E2E_JWT_SECRET, SYNC_HTTP_URL, SYNC_PORT, WEB_URL } from './env.ts';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const isCI = Boolean(process.env.CI);
@@ -25,8 +25,7 @@ export default defineConfig({
         SYNC_HOST: '127.0.0.1',
         SYNC_PORT: String(SYNC_PORT),
         LOG_LEVEL: 'warn',
-        // A throwaway secret for the e2e run only (the server refuses to start without one, D32).
-        JWT_SECRET: ['knitpad', 'e2e', 'only', 'not', 'a', 'real', 'secret'].join('-'),
+        JWT_SECRET: E2E_JWT_SECRET,
         // The build under test fetches connect tokens from /dev/token (D33, D35).
         DEV_AUTH: 'true',
         ALLOWED_ORIGINS: WEB_URL,

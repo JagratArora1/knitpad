@@ -636,3 +636,45 @@ git push`; GitHub then marks the PR merged. Found on PR #1: Vercel's Hobby plan 
   that way).
 - **Multi-person specs** set a 60 s timeout: two browser contexts took up to 27 s on Jagrat's PC
   while another job held the CPU, against Playwright's 30 s default.
+
+## D45. The three-person convergence suite, with its own restartable sync server (M3)
+
+- **Date:** 2026-12-02
+- **Decision:** `e2e/tests/convergence.spec.ts` runs two tests:
+  - Three browser contexts open one note and all go offline.
+  - They make overlapping edits: A types at the start and bolds "quick"; B types in the middle,
+    deletes "fox jumps" and adds a line; C deletes "jumps over" (overlapping B's delete),
+    italicises "lazy" and types at the end.
+  - They reconnect one by one in a seeded random order. The second test also kills the sync
+    server (SIGKILL, no graceful shutdown) while everyone is offline, and starts it again on the
+    same SQLite file before they reconnect.
+- **Assertions:**
+  - Each person's own copy has their edits before reconnecting.
+  - Afterwards, all copies, read together through `window.__knitpad`, are identical: content,
+    meta and state vector.
+  - Every contribution is present, and both overlapping deletes apply.
+  - A fourth person who opens the note gets the same document from the server.
+- **Own sync server:** `e2e/tests/sync-server.ts` starts `apps/sync/src/index.ts` as a separate
+  process on a free port, with documents in a SQLite file in a temp directory. The output goes
+  to a log the spec attaches to its result. The e2e build reads the sync URL from
+  `localStorage['knitpad:test-sync-url']` (set by `addInitScript`). That read sits behind
+  `__KNITPAD_TEST_HOOK__` like the hook (D44), and `check:bundle` looks for the key. Starting the
+  server from TypeScript source took about 15 s on Jagrat's busy PC, so the health wait allows
+  60 s.
+- **Replay:** the seed is in the test's annotations and in the convergence failure message;
+  `E2E_SEED=<n>` replays an order.
+- **Selection by text:** edits select words through the browser's selection, as a mouse drag
+  does. Arrow-key counting put C's edits one character early: other people's carets are inline
+  widgets, and each is an extra stop for the arrow keys.
+- **Reconnect at once:** the sync client calls the shared socket's `connect()` on the browser's
+  `online` event. Before, the app waited out the provider's backoff (1 s doubling to 30 s, with
+  jitter) after the network returned. `connect()` cancels the pending retry and tries
+  immediately (verified in @hocuspocus/provider 4.8.0).
+- **CI:** on pull requests that change sync, storage, editor or convergence-test files, the e2e
+  job runs the suite 10 times each with no retries (about 5 minutes). Other runs rely on the
+  single pass in the full e2e suite.
+- **Local acceptance runs (2026-12-02, `--repeat-each=10 --retries=0`):** the first run, with 4
+  workers, failed 6 of 20. In 4, B's Ctrl+End had not reached ProseMirror before Enter (fixed as
+  above). The other 2 timed out: 4 workers, each with 3 or 4 Chromium contexts and its own sync
+  server, overloaded the 8-thread laptop; one restarted server took 147 s to come up. The rerun
+  with 2 workers, CI's default on its 4-vCPU runners, passed 20 of 20 in 7.5 minutes.

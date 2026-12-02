@@ -106,6 +106,13 @@ export function createSyncClient(options: {
     return socket;
   }
 
+  // Back online: connect now instead of waiting out the provider's backoff, which grows to 30 s
+  // while the network is down (D45). `connect()` cancels the pending retry and tries at once.
+  const reconnectNow = (): void => {
+    if (socket !== null && state.connection !== 'connected') void socket.connect();
+  };
+  globalThis.addEventListener('online', reconnectNow);
+
   return {
     attach: (name, doc) => {
       const parsed = parseDocName(name);
@@ -143,6 +150,7 @@ export function createSyncClient(options: {
       getSnapshot: () => state,
     },
     destroy: () => {
+      globalThis.removeEventListener('online', reconnectNow);
       socket?.destroy();
       socket = null;
       setStatus('disconnected');

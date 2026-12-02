@@ -1,3 +1,4 @@
+import { HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
@@ -284,5 +285,39 @@ describe('sync client', () => {
     setUnsynced(1, 0);
     expect(client.status.getSnapshot().unsynced).toBe(0);
     client.destroy();
+  });
+
+  it('reconnects at once when the browser comes back online, until destroyed (D45)', () => {
+    // No real connection: the shared socket's connect() is replaced, constructor call included.
+    const connect = vi
+      .spyOn(HocuspocusProviderWebsocket.prototype, 'connect')
+      .mockResolvedValue(undefined);
+    const client = createSyncClient({
+      url: 'ws://localhost:1',
+      getToken: () => Promise.resolve(''),
+      identity: IDENTITY,
+      createProvider: (socket) => {
+        socket(); // opens the shared socket, as the real provider does
+        return {
+          attach: () => undefined,
+          destroy: () => undefined,
+          setAwarenessField: () => undefined,
+          awareness: null,
+          unsyncedChanges: 0,
+        };
+      },
+    });
+    window.dispatchEvent(new Event('online'));
+    const beforeSocket = connect.mock.calls.length;
+    expect(beforeSocket).toBe(0); // no socket yet: nothing to reconnect
+
+    client.attach(NOTE, new Y.Doc());
+    const opened = connect.mock.calls.length;
+    window.dispatchEvent(new Event('online'));
+    expect(connect).toHaveBeenCalledTimes(opened + 1);
+
+    client.destroy();
+    window.dispatchEvent(new Event('online'));
+    expect(connect).toHaveBeenCalledTimes(opened + 1);
   });
 });
