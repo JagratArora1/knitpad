@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { propertyParams } from '../../test/property.ts';
-import { docWithClientId } from '../../test/yjs.ts';
+import { docWithClientId, exchangeUntilQuiet } from '../../test/yjs.ts';
 import { noteExtensions } from './extensions.ts';
 
 /**
@@ -191,13 +191,7 @@ describe('TipTap editors on separate docs (property)', () => {
                 run(at(editors, step.at), step);
               }
             }
-            const sent = outboxes.map((box) => (s.reverseFinal ? [...box].reverse() : [...box]));
-            docs.forEach((receiver, to) => {
-              sent.forEach((updates, from) => {
-                if (from !== to)
-                  for (const update of updates) Y.applyUpdate(receiver, update, REMOTE);
-              });
-            });
+            exchangeUntilQuiet(docs, outboxes, { reverse: s.reverseFinal });
 
             const [first, ...rest] = editors.map((editor) => editor.getJSON());
             for (const other of rest) expect(other).toEqual(first);

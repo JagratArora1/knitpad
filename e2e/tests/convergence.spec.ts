@@ -38,7 +38,10 @@ async function person(browser: Browser, name: string, server: OwnSyncServer): Pr
   // The e2e build reads this before it starts syncing (main.tsx, D45).
   await context.addInitScript(
     ([key, url]) => {
-      localStorage.setItem(key, url);
+      // Init scripts also run in the blank page a new tab starts on, where storage is off-limits.
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        localStorage.setItem(key, url);
+      }
     },
     [TEST_SYNC_URL_KEY, server.wsUrl] as const,
   );
@@ -121,10 +124,19 @@ async function scenario(browser: Browser, restartServer: boolean): Promise<void>
   const seed = Number(process.env['E2E_SEED'] ?? Math.floor(Math.random() * 2 ** 31));
   test.info().annotations.push({ type: 'seed', description: `E2E_SEED=${String(seed)}` });
   const server = await startOwnSyncServer();
+  // Every context this test opens, closed at the end (contexts made from `browser` outlive the
+  // test otherwise, and keep reconnecting to a stopped server during the next one).
+  const everyone: Person[] = [];
+  const join = async (name: string) => {
+    const p = await person(browser, name, server);
+    everyone.push(p);
+    return p;
+  };
+  let passed = false;
   try {
-    const a = await person(browser, 'A', server);
-    const b = await person(browser, 'B', server);
-    const c = await person(browser, 'C', server);
+    const a = await join('A');
+    const b = await join('B');
+    const c = await join('C');
     const people = [a, b, c];
 
     // A writes the starting text; B and C open the note and get it.
@@ -197,14 +209,42 @@ async function scenario(browser: Browser, restartServer: boolean): Promise<void>
     expect(content).not.toContain('over');
 
     // A fourth person, opening the note fresh, gets the same document from the server.
-    const d = await person(browser, 'D', server);
+    const d = await join('D');
     await d.page.goto(a.page.url());
     await expect(editor(d.page)).toContainText('C3');
     await converged([...people, d], seed);
+    passed = true;
   } finally {
+    if (!passed) await attachCopies(everyone);
+    for (const p of everyone) await p.context.close();
     await test.info().attach('sync-server.log', { body: server.log(), contentType: 'text/plain' });
     await server.stop();
   }
+}
+
+/** On failure: each person's URL, sync state and copy of the note, read through the hook. */
+async function attachCopies(people: Person[]): Promise<void> {
+  const lines: string[] = [];
+  for (const p of people) {
+    try {
+      const sync = await p.page.evaluate(() =>
+        JSON.stringify(
+          (
+            window as unknown as { __knitpad?: { syncState: () => unknown } }
+          ).__knitpad?.syncState(),
+        ),
+      );
+      const note = await readNote(p.page);
+      lines.push(
+        `${p.name} ${p.page.url()} sync=${sync} hash=${note.hash} content=${note.json.content}`,
+      );
+    } catch (error) {
+      lines.push(`${p.name}: could not read (${String(error)})`);
+    }
+  }
+  await test
+    .info()
+    .attach('copies.txt', { body: lines.join(String.fromCharCode(10)), contentType: 'text/plain' });
 }
 
 test('three people editing offline converge, whatever order they reconnect in', async ({

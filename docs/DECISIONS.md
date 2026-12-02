@@ -613,6 +613,15 @@ git push`; GitHub then marks the PR merged. Found on PR #1: Vercel's Hobby plan 
   API can reach such a position; the test maps positions off surrogate pairs. Noted for the M3
   ARCHITECTURE section on what convergence does not guarantee.
 
+- **Addendum (2026-12-02, CI):** a CI run found a counterexample the final exchange missed:
+  applying remote updates can emit new ones. Here Yjs's formatting clean-up deleted redundant
+  bold markers after a concurrent delete and retype. The test's single round never delivered those,
+  so the two docs had equal state vectors but different content (one bold "a", one plain).
+  Deletions don't show in a state vector. The real client sends such updates on, and delivering
+  them made both identical. Both property suites now exchange until a round produces nothing new
+  (`exchangeUntilQuiet` in `apps/web/src/test/yjs.ts`), and 300 runs of each passed. Comparisons
+  therefore check content as well as state vectors.
+
 ## D44. The e2e test hook `window.__knitpad` is a build-time switch (M3)
 
 - **Date:** 2026-12-02

@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { propertyParams } from '../../test/property.ts';
-import { docWithClientId } from '../../test/yjs.ts';
+import { docWithClientId, exchangeUntilQuiet } from '../../test/yjs.ts';
 
 /**
  * M3 property tests on raw Yjs (D42): 2 to 4 replicas make random edits to a text, a map and an
@@ -165,17 +165,6 @@ function apply(docs: Y.Doc[], outboxes: Uint8Array[][], step: Op): void {
   }
 }
 
-/** Every replica sends every update it has emitted so far to every other replica. */
-function exchangeAll(docs: Y.Doc[], outboxes: Uint8Array[][], reverse: boolean): void {
-  const sent = outboxes.map((box) => (reverse ? [...box].reverse() : [...box]));
-  docs.forEach((receiver, to) => {
-    sent.forEach((updates, from) => {
-      if (from === to) return;
-      for (const update of updates) Y.applyUpdate(receiver, update, REMOTE);
-    });
-  });
-}
-
 function view(doc: Y.Doc) {
   return {
     content: doc.getText('content').toJSON(),
@@ -187,7 +176,7 @@ function view(doc: Y.Doc) {
 function run(s: Scenario) {
   const { docs, outboxes } = network(s.replicas);
   for (const step of s.ops) apply(docs, outboxes, step);
-  exchangeAll(docs, outboxes, s.reverseFinal);
+  exchangeUntilQuiet(docs, outboxes, { reverse: s.reverseFinal });
   return { docs, outboxes };
 }
 
