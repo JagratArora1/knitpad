@@ -12,15 +12,15 @@
   pending, re-applying is a no-op. `FC_RUNS` (CI 200); `FC_SEED`/`FC_PATH` replay a failure.
 - Editor property tests (D43) found a real bug: TipTap's select-all-and-delete reset fired on a remote change
   and turned headings into paragraphs; fixed with `KeepRemoteBlocks`, with a regression test.
-- Test hook `window.__knitpad` (D44): only in builds with `KNITPAD_TEST_HOOK=1` (Playwright's); `check:bundle`
-  and the deploy smoke check assert production bundles don't have it.
+- Test hook `window.__knitpad` (D44), in Playwright's builds only; `check:bundle` and the smoke check guard it.
 - Convergence e2e (D45): 3 people offline, overlapping edits, random reconnect order, plus a killed and
-  restarted server; 20/20 runs passed locally. The app now reconnects at once on the `online` event.
+  restarted server; 20/20 locally and on CI. The app now reconnects at once on the `online` event.
+- Long divergence (D46): a client offline through 600 remote edits converges; `npm run bench:reconnect`:
+  2,000 missed edits caught up in p50 108 ms, p95 218 ms (localhost, busy machine).
 
 ## Next task (exact)
 
-M3, sixth box: long divergence (one client offline through 500+ remote edits, reconnects, converges;
-measure reconnect sync time). `apps/sync/src/long-divergence.test.ts` is written and passes; add the bench.
+M3, last box: the ARCHITECTURE convergence section (written; next PR). Then stop until Jagrat says continue.
 
 ## Open issues
 
@@ -32,7 +32,7 @@ measure reconnect sync time). `apps/sync/src/long-divergence.test.ts` is written
 
 ## Last verified (2026-12-02)
 
-- `npm run check:all` locally before each M3 PR; CI and codewarden green on PRs #1 to #4.
+- `npm run check:all` locally before each M3 PR; CI and codewarden green on PRs #1 to #5.
 
 ## Jagrat must do or decide
 

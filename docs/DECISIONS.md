@@ -687,3 +687,33 @@ git push`; GitHub then marks the PR merged. Found on PR #1: Vercel's Hobby plan 
   above). The other 2 timed out: 4 workers, each with 3 or 4 Chromium contexts and its own sync
   server, overloaded the 8-thread laptop; one restarted server took 147 s to come up. The rerun
   with 2 workers, CI's default on its 4-vCPU runners, passed 20 of 20 in 7.5 minutes.
+
+- **CI (PR #5, 2026-12-02):** the first CI run of the 10x step failed 8 of 20. Each time, a
+  person who opened the note by its URL stayed empty for 20 s, although connected and showing the
+  other person's avatar; the server logged nothing unusual. The spec opened contexts from
+  `browser` and never closed them, so every finished test left four pages retrying a stopped
+  server. After the spec closed its contexts (and skipped `localStorage` in the blank page a new tab
+  starts on), the next CI run passed 20 of 20 in 2.5 minutes. The mechanism is not proven: if it
+  comes back, the spec attaches every person's sync state and copy of the note (`copies.txt`).
+
+## D46. Long divergence: a test, and a reconnect benchmark (M3)
+
+- **Date:** 2026-12-02
+- **Decision:**
+  - **Test:** `apps/sync/src/long-divergence.test.ts`. Through a real server, client A
+    disconnects (`provider.disconnect()`). B makes 600 edits and A makes 25, one transaction
+    each, mostly inserts with some deletes. A reconnects; both must reach the same state vector
+    and text within 10 s (a loose bound for slow CI machines), with nothing left unsynced.
+  - **Benchmark:** `npm run bench:reconnect` (`bench/reconnect-sync.ts`). It repeats the same
+    scenario for N = 500 and N = 2000 remote edits, 10 times each on fresh documents. It records
+    the time from A's `connect()` to equal state vectors, the size of the update A was missing,
+    and the machine's CPU busy share before and after the runs.
+- **First result (2026-12-02, Jagrat's i5-10310U, Windows 11, Node 24.22.1, localhost, in-memory
+  SQLite):**
+  - N = 500 (9,881 bytes missing): p50 69.9 ms, p95 152.9 ms.
+  - N = 2000 (42,282 bytes missing): p50 107.9 ms, p95 218.2 ms.
+  - Other programs held the CPU 93 to 97% busy during the run, so these are upper-end localhost
+    numbers.
+  - With 10 runs per size, p95 is the slowest run.
+  - A browser adds IndexedDB and the editor; deployed numbers with real networks are M7 and M8
+    work.
