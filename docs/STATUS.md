@@ -25,9 +25,8 @@ Only when Jagrat says continue, in a fresh session. M4 runs as four PRs (D47), e
 
 ## Open issues
 
-- `npm audit` (advisories of 2026-12-01), dev and build tools only: cross-spawn 7.0.6 (critical, Windows),
-  terser 5.51.2, glob 11.1.0, minimatch. Override when fixes clear the 14-day rule: terser 5.51.3 on 2026-12-04,
-  cross-spawn 7.1.0 on 2026-12-12; glob 13.0.7 needs a check that workbox-build works with it.
+- `npm audit` (2026-12-01 advisories, build tools only): override terser 5.51.3 from 2026-12-04 and cross-spawn
+  7.1.0 from 2026-12-12 (14-day rule); check that workbox-build works with glob 13.0.7.
 - y-indexeddb logs an unhandled rejection when IndexedDB can't open (D25). `apps/sync/Dockerfile` is untested
   (M8). Source maps are public. Windows: Playwright's teardown prints a harmless error.
 
