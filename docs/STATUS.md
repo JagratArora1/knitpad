@@ -1,34 +1,39 @@
 # Status
 
 **Current milestone:** M3 (offline edits, reconnect, convergence and property tests). M0, M1, the design pass (D28) and M2 are complete.
-**Live:** https://knitpad.jagratarora.com (also knitpad-snowy.vercel.app), deployed by CI after every green push to `main`.
+**Live:** https://knitpad.jagratarora.com, deployed by CI after every green push to `main`.
+**Workflow (from 2026-12-02, D41):** a branch and pull request per task; codewarden reviews each PR; squash-merge when CI is green.
 
-## Last session (2026-12-01): M1, the design pass and M2
+## This session (2026-12-02)
 
-- M1 local-only editor (D20–D27) and the design pass (D28), live at https://knitpad.jagratarora.com.
-- M2: document store, SQLite for dev and Neon Postgres for production (D30, D31); connect-token auth with
-  server-side read-only viewers (D32); `/dev/token` (D33); origin check and 4 MiB message cap (D34); web
-  sync client (D35); presence with named carets and avatars (D36); two-person e2e (D37); localhost
-  latency p50 1.578 ms, p95 3.162 ms over 1,000 edits (D38, `bench/results/`).
-- Accounts chosen: email and password plus Google (D29); Google client, Neon and Resend set up in `.env`.
+- M3 started: `fast-check` 4.10.2 installed (D40).
+- Sync status (D39): "All changes synced", "Syncing…" (after 800 ms unacknowledged) or "Offline, N changes
+  not synced" from the providers' unsynced-change counts; screen readers hear it without the count. Unit
+  tests plus `e2e/tests/sync-status.spec.ts` (offline in Chromium, back online, a second person gets the edits).
+- codewarden's GitHub App reviews knitpad's pull requests (D41).
+- Before: M1 (D20–D27), the design pass (D28) and M2 sync (D30–D38; localhost p50 1.578 ms, p95 3.162 ms).
 
 ## Next task (exact)
 
-M3, first box: sync status "Offline, N changes not synced" / "All changes synced" from the provider's
-unsynced-changes events (verify the 4.x API), with tests. Install `fast-check` at M3 start (14-day rule).
+M3, second box: property tests (Vitest + fast-check) on raw Yjs: 2–4 replicas, random text/map/array ops,
+random partitions and delivery orders with duplicates; identical JSON after full exchange, and re-applying
+updates is a no-op; seeds printed on failure; `FC_RUNS` controls runs (CI 200).
 
 ## Open issues
 
-- `npm audit`: minimatch 10.2.6 remains under jsx-a11y-x and workbox's glob (D17, D18, D20), dev or build only.
+- `npm audit` (advisories of 2026-12-01), dev and build tools only: cross-spawn 7.0.6 (critical, Windows
+  batch-file injection; eslint, workbox's glob), terser 5.51.2 (source-map leak; vite, workbox), glob 11.1.0
+  and minimatch (workbox, jsx-a11y-x). Fixed versions clear the 14-day rule on 2026-12-04 (terser 5.51.3) and
+  2026-12-12 (cross-spawn 7.1.0): add overrides then; glob 13.0.7 needs a check that workbox-build works.
 - y-indexeddb logs an unhandled rejection when IndexedDB can't open (D25). `apps/sync/Dockerfile` is
   untested (M8). Source maps are public. Windows: Playwright's teardown prints a harmless error.
 
-## Last verified (2026-12-01)
+## Last verified (2026-12-02)
 
-- `npm run check:all` locally: 86 unit and 7 e2e tests pass. CI deploy run 46597793206 green; the custom domain serves HTTPS.
+- `npm run check:all` locally before the first M3 PR; CI on each PR, production deploys from `main`.
 
 ## Jagrat must do or decide
 
-- Done 2026-12-01: Google OAuth client (project `knitpad`), Neon project `knitpad` (us-east-2), Resend with
-  `mail.jagratarora.com` verified; all in the gitignored `.env`. In M4: add the redirect URI and publish the app.
-- Before M8: choose sync hosting (US East, near Neon; no disk needed, D30) and a production `JWT_SECRET`.
+- Now: add knitpad to codewarden's App installation (Settings, Applications, codewarden-review, Configure).
+- In M4: add the Google redirect URI and publish the OAuth app. Before M8: choose sync hosting (US East,
+  near Neon; no disk needed, D30) and a production `JWT_SECRET`.

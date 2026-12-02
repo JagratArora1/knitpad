@@ -511,3 +511,52 @@ on or before 2026-11-09, see CLAUDE.md).
 - **First result (2026-12-01, Intel Core i5-10310U, 8 threads, 16 GiB, Windows 11, Node 24.22.1):**
   p50 1.578 ms, p95 3.162 ms, p99 4.37 ms. This is a localhost floor (no network, one tiny edit at a
   time); deployed numbers with real networks are M7 and M8 work.
+
+## D39. The status pill counts changes the server hasn't acknowledged (M3)
+
+- **Date:** 2026-12-02
+- **Context:** M3's first task asks for "Offline, N changes not synced" and "All changes synced".
+  Verified in `@hocuspocus/provider` 4.8.0 (`src/HocuspocusProvider.ts`, `MessageReceiver.ts`):
+  each provider counts `unsyncedChanges`, adding one per local update it sends and removing one
+  per `SyncStatus` acknowledgement from the server; it emits `unsyncedChanges` on every change and
+  resets the count to 1 when a (re)connection starts its sync.
+- **Decision:** the sync client sums the counts of the open docs' providers into one
+  `SyncState { connection, unsynced }` snapshot, rebuilt only when either part changes. The pill:
+  - online and connected: "All changes synced", or "Syncing…" once changes have stayed
+    unacknowledged for 800 ms (shorter waits don't flicker the pill on every keystroke);
+  - offline, connecting or reconnecting with a count: "Offline, 3 changes not synced" (or
+    "Reconnecting, …"/"Connecting, …"); with no count, the previous wording.
+  - Screen readers hear the state without the count (an `sr-only` span in the live region; the
+    visible text is `aria-hidden`), so typing offline isn't announced at every keystroke.
+- **Limits:** a change is one Yjs update (usually one keystroke), not one edit a person would
+  count. The count starts when a doc opens, so edits stored before a reload aren't in it; that
+  is why a disconnected pill with no count says changes are saved on this device rather than
+  "0 changes not synced".
+- **Tests:** unit tests for the label, the 800 ms delay (fake timers) and the summing (fake
+  providers through `createProvider`); `e2e/tests/sync-status.spec.ts` goes offline in Chromium,
+  sees the count, comes back, sees "All changes synced", and a second person gets the edits.
+
+## D40. fast-check 4.10.2 for M3's property tests
+
+- **Date:** 2026-12-02
+- **Decision:** `fast-check` 4.10.2 (published 2026-09-19; 4.10.3 and 4.11.0 are newer than the
+  14-day cutoff of 2026-11-18) as a dev dependency of `@knitpad/web`, where both property suites
+  (raw Yjs and the TipTap editor) will live. Its one dependency is `pure-rand` 8.4.2. It is
+  maintained (latest 4.11.0 on 2026-11-21) and not deprecated.
+
+## D41. Changes go through pull requests that codewarden reviews
+
+- **Date:** 2026-12-02
+- **Context:** Jagrat asked to use codewarden, Jagrat's AI security reviewer for pull requests,
+  on knitpad to exercise it more. Its GitHub App reviews pull requests only.
+- **Decision:** from M3 on, each task goes on a branch (`m3/<topic>`) and a pull request. CI
+  (check, e2e, a preview deploy) and codewarden's review run on it; real findings are fixed on the
+  branch, false positives get a `/codewarden fp <reason>` reply (which feeds codewarden's eval
+  candidates), and the PR is squash-merged into `main` once CI is green and the review is posted.
+  Merging deploys production as before. No force-pushes; no `Co-Authored-By` trailer in the
+  squash commit.
+- **Privacy:** knitpad stays private. codewarden's hosted reviews run in the public codewarden
+  repository's Actions; their run titles show the repository name, PR number and commit SHA, and
+  their logs show only IDs, counts, token use and cost (checked on a private-repo run,
+  2026-11-28). Findings and code appear only on the knitpad PR. Triage uses codewarden's OpenAI
+  budget (lifetime cap US$2; about US$0.0015 per finding in the trial).

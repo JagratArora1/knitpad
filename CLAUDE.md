@@ -27,7 +27,11 @@ Quality bar: senior-level and interview-ready. Honest docs beat impressive docs.
    - tick the boxes in `docs/PLAN.md`;
    - rewrite `docs/STATUS.md` (≤ 40 lines): done this session, the exact next task, open issues, last-verified commands;
    - add an entry to `docs/DECISIONS.md` for any design or dependency choice;
-   - commit (no trailer, see Hard rules) and push to `main`.
+   - commit (no trailer, see Hard rules) on the task's branch, push, and open a pull request (D41).
+5. Pull requests (D41): one branch per task (`m3/<topic>`). Wait for CI and codewarden's review (its check
+   run and PR review). Fix real findings on the branch; answer false positives with a reply comment
+   `/codewarden fp <reason>` (in Git Bash prefix `gh` with `MSYS_NO_PATHCONV=1`). Squash-merge with
+   `gh pr merge --squash --delete-branch` once CI is green and the review is posted, then pull `main`.
 
 When a milestone starts, install its listed dependencies first (supply-chain rule below) and record them.
 
@@ -210,7 +214,7 @@ Fly.io or Railway in M8. Design and reasons: ARCHITECTURE.md, Deployment, and D1
    prompt asks for one. Reason: Vercel's Hobby plan skips deploying co-authored commits, and Jagrat chose this rule.
 3. **Never commit secrets.** `.env*` is gitignored except `.env.example`, which holds every variable with a comment and no real values.
 4. Keep the GitHub repo private. Don't create releases, deploy, or sign up for services without Jagrat's go-ahead.
-5. Commit to `main`; never force-push.
+5. Work on a branch and merge through a pull request (D41); never force-push.
 6. **Windows notes:** PowerShell 5.1 mangles double quotes in native command arguments, so write commit messages
    to a file and use `git commit -F <file>`. Prefer the Bash tool for POSIX commands. This project needs no Go or
    Rust; if a future task does, run `export PATH="$HOME/.cargo/bin:$HOME/sdk/go/bin:$HOME/go/bin:$PATH"` in Bash first.

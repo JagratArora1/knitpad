@@ -1,10 +1,17 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import { OnlineStatus } from '../../features/pwa/online-status.tsx';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
+import { OnlineStatus, PENDING_DELAY_MS } from '../../features/pwa/online-status.tsx';
 import { statusLabel } from '../../features/pwa/status-label.ts';
 import { createLocalStore, type PersistenceFactory } from '../local-store/local-store.ts';
 import { devTokenGetter, httpUrlFor, localUserId, LOCAL_USER_KEY } from './dev-token.ts';
-import { createSyncClient, type SyncStatusSource } from './sync-client.ts';
+import {
+  createSyncClient,
+  type ProviderOptions,
+  type SyncState,
+  type SyncStatus,
+  type SyncStatusSource,
+} from './sync-client.ts';
 
 const NOTE = 'ws/workspace-01/note/note-0001';
 
@@ -14,24 +21,104 @@ function fakeToken(exp: number): string {
   return `${part({ alg: 'HS256' })}.${part({ exp })}.signature`;
 }
 
-function fixedSource(status: 'connecting' | 'connected' | 'disconnected'): SyncStatusSource {
-  return { subscribe: () => () => undefined, getSnapshot: () => status };
+const IDENTITY = { id: 'dev-1', name: 'Jade Heron', color: '#047857' };
+
+function state(connection: SyncStatus, unsynced = 0): SyncState {
+  return { connection, unsynced };
 }
 
+/** A source whose state the test changes with `set`. */
+function controlledSource(initial: SyncState) {
+  let current = initial;
+  const listeners = new Set<() => void>();
+  const source: SyncStatusSource = {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot: () => current,
+  };
+  const set = (next: SyncState) => {
+    current = next;
+    for (const listener of listeners) listener();
+  };
+  return { source, set };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
 describe('status pill', () => {
-  it('describes local-only, synced, connecting, reconnecting and offline', () => {
+  it('says local-only, synced, syncing, connecting, reconnecting and offline', () => {
     expect(statusLabel(true, null).text).toBe('Online');
-    expect(statusLabel(true, 'connected').text).toBe('Synced');
-    expect(statusLabel(true, 'connecting').text).toBe('Connecting…');
-    expect(statusLabel(true, 'disconnected').text).toBe('Reconnecting…');
-    expect(statusLabel(false, 'connected').text).toBe('Offline: changes are saved on this device');
+    expect(statusLabel(false, null).text).toBe('Offline: changes are saved on this device');
+    expect(statusLabel(true, state('connected')).text).toBe('All changes synced');
+    expect(statusLabel(true, state('connected', 2)).text).toBe('Syncing…');
+    expect(statusLabel(true, state('connected', 2), false).text).toBe('All changes synced');
+    expect(statusLabel(true, state('connecting')).text).toBe('Connecting…');
+    expect(statusLabel(true, state('disconnected')).text).toBe('Reconnecting…');
+    expect(statusLabel(false, state('connected')).text).toBe(
+      'Offline: changes are saved on this device',
+    );
   });
 
-  it('shows the sync state when sync is on', () => {
+  it('counts the changes waiting to sync while offline or disconnected', () => {
+    expect(statusLabel(false, state('connected', 1)).text).toBe('Offline, 1 change not synced');
+    expect(statusLabel(false, state('disconnected', 1234)).text).toBe(
+      'Offline, 1,234 changes not synced',
+    );
+    expect(statusLabel(true, state('disconnected', 3)).text).toBe(
+      'Reconnecting, 3 changes not synced',
+    );
+    expect(statusLabel(true, state('connecting', 2)).text).toBe('Connecting, 2 changes not synced');
+    // Screen readers hear the state without the count, which changes on every keystroke.
+    expect(statusLabel(false, state('disconnected', 7)).spoken).toBe(
+      'Offline. Some changes are not synced yet; they are saved on this device.',
+    );
+  });
+
+  it('shows the sync state, and announces it without the count', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { source } = controlledSource(state('disconnected', 3));
+    render(<OnlineStatus sync={source} />);
+    const pill = screen.getByRole('status');
+    expect(pill).toHaveTextContent('Offline, 3 changes not synced');
+    const announced = pill.querySelector('.sr-only');
+    expect(announced).toHaveTextContent(
+      'Offline. Some changes are not synced yet; they are saved on this device.',
+    );
+    expect(announced?.textContent).not.toContain('3');
+  });
+
+  it('says "Syncing…" only when connected changes stay unacknowledged', () => {
+    vi.useFakeTimers();
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
-    render(<OnlineStatus sync={fixedSource('connected')} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Synced');
-    vi.restoreAllMocks();
+    const { source, set } = controlledSource(state('connected'));
+    render(<OnlineStatus sync={source} />);
+    const pill = screen.getByRole('status');
+    expect(pill).toHaveTextContent('All changes synced');
+
+    // A keystroke acknowledged within milliseconds never shows "Syncing…".
+    act(() => set(state('connected', 1)));
+    act(() => {
+      vi.advanceTimersByTime(PENDING_DELAY_MS - 100);
+    });
+    act(() => set(state('connected', 0)));
+    act(() => {
+      vi.advanceTimersByTime(PENDING_DELAY_MS);
+    });
+    expect(pill).toHaveTextContent('All changes synced');
+
+    // Changes the server is slow to acknowledge do.
+    act(() => set(state('connected', 2)));
+    act(() => {
+      vi.advanceTimersByTime(PENDING_DELAY_MS);
+    });
+    expect(pill).toHaveTextContent('Syncing…');
+    act(() => set(state('connected', 0)));
+    expect(pill).toHaveTextContent('All changes synced');
   });
 });
 
@@ -125,15 +212,77 @@ describe('LocalStore sync attach', () => {
 });
 
 describe('sync client', () => {
+  /** A client whose providers are fakes the test controls (no socket is opened). */
+  function clientWithFakes() {
+    const made: { options: ProviderOptions; unsyncedChanges: number; destroyed: boolean }[] = [];
+    const client = createSyncClient({
+      url: 'ws://localhost:1',
+      getToken: () => Promise.resolve(''),
+      identity: IDENTITY,
+      createProvider: (_socket, options) => {
+        const fake = { options, unsyncedChanges: 0, destroyed: false };
+        made.push(fake);
+        return {
+          attach: () => undefined,
+          destroy: () => {
+            fake.destroyed = true;
+          },
+          setAwarenessField: () => undefined,
+          awareness: null,
+          get unsyncedChanges() {
+            return fake.unsyncedChanges;
+          },
+        };
+      },
+    });
+    /** Sets a provider's count and fires its event, as Hocuspocus does. */
+    const setUnsynced = (index: number, n: number) => {
+      const fake = made[index];
+      if (fake === undefined) throw new Error(`no provider ${String(index)}`);
+      fake.unsyncedChanges = n;
+      fake.options.onUnsyncedChanges();
+    };
+    return { client, made, setUnsynced };
+  }
+
   it('refuses a name that is not a syncable doc name', () => {
     const client = createSyncClient({
       url: 'ws://localhost:1',
       getToken: () => Promise.resolve(''),
-      identity: { id: 'dev-1', name: 'Jade Heron', color: '#047857' },
+      identity: IDENTITY,
     });
     expect(client.awareness.get('ws/workspace-01/note/note-0001')).toBeNull();
     expect(() => client.attach('not-a-doc', {} as never)).toThrow('not a syncable doc name');
-    expect(client.status.getSnapshot()).toBe('disconnected');
+    expect(client.status.getSnapshot()).toEqual({ connection: 'disconnected', unsynced: 0 });
+    client.destroy();
+  });
+
+  it('sums the unsynced changes of the open docs and notifies on each change', () => {
+    const { client, made, setUnsynced } = clientWithFakes();
+    const listener = vi.fn();
+    client.status.subscribe(listener);
+    const other = 'ws/workspace-01/note/note-0002';
+    const detachNote = client.attach(NOTE, new Y.Doc());
+    client.attach(other, new Y.Doc());
+    expect(made.map((fake) => fake.options.name)).toEqual([NOTE, other]);
+
+    setUnsynced(0, 3);
+    setUnsynced(1, 2);
+    expect(client.status.getSnapshot().unsynced).toBe(5);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    // An unchanged state keeps the same snapshot (useSyncExternalStore needs that) and is silent.
+    const before = client.status.getSnapshot();
+    setUnsynced(1, 2);
+    expect(client.status.getSnapshot()).toBe(before);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    // A closed doc stops counting.
+    detachNote();
+    expect(made[0]?.destroyed).toBe(true);
+    expect(client.status.getSnapshot()).toEqual({ connection: 'disconnected', unsynced: 2 });
+    setUnsynced(1, 0);
+    expect(client.status.getSnapshot().unsynced).toBe(0);
     client.destroy();
   });
 });

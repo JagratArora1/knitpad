@@ -28,7 +28,7 @@ test('two people in one note see each other’s typing, carets and avatars', asy
   await a.keyboard.type('Shared plan');
   await a.keyboard.press('Enter');
   await a.keyboard.type('Typed by A.');
-  await expect(a.getByRole('status').filter({ hasText: 'Synced' })).toBeVisible();
+  await expect(a.getByRole('status').filter({ hasText: 'All changes synced' })).toBeVisible();
 
   // B opens the same note by its URL: the workspace index and the note both sync down.
   await b.goto(a.url());
