@@ -18,6 +18,8 @@ async function identityName(page: Page): Promise<string> {
 }
 
 test('two people in one note see each other’s typing, carets and avatars', async ({ browser }) => {
+  // Two browser contexts at once: up to 27 s on a busy Windows PC, so more than the 30 s default.
+  test.setTimeout(60_000);
   const a = await newPerson(browser);
   const b = await newPerson(browser);
 

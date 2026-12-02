@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { readNote } from './test-hook.ts';
 
 // M3: the status pill counts changes made offline, and says when they have all synced.
 
 test('the status pill counts offline changes, then reports them synced', async ({ browser }) => {
+  // Two browser contexts and an offline round trip: allow more than the 30 s default.
+  test.setTimeout(60_000);
   const context = await browser.newContext();
   const page = await context.newPage();
   const status = page.getByRole('status').filter({ hasText: /synced|Offline|Connecting/ });
@@ -31,4 +34,13 @@ test('the status pill counts offline changes, then reports them synced', async (
   await expect(other.getByRole('textbox', { name: 'Note content' })).toContainText(
     'Online line. Offline line.',
   );
+
+  // Through the test hook (D44): both people hold the same document and the same set of changes.
+  // Read both on every poll: opening the note may add changes of the other person's own.
+  await expect
+    .poll(async () => {
+      const [mine, theirs] = await Promise.all([readNote(page), readNote(other)]);
+      return JSON.stringify(mine) === JSON.stringify(theirs) ? mine.json.content : 'differs';
+    })
+    .toContain('Online line. Offline line.');
 });

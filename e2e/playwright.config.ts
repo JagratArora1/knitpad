@@ -41,7 +41,7 @@ export default defineConfig({
       cwd: repoRoot,
       url: WEB_URL,
       // The build syncs through the e2e sync server, so collaboration specs run end to end.
-      env: { VITE_SYNC_URL: `ws://127.0.0.1:${String(SYNC_PORT)}` },
+      env: { VITE_SYNC_URL: `ws://127.0.0.1:${String(SYNC_PORT)}`, KNITPAD_TEST_HOOK: '1' },
       reuseExistingServer: !isCI,
       timeout: 180_000,
     },

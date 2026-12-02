@@ -87,7 +87,7 @@ All from the repo root. Node 24.22.1 (`.nvmrc`), npm 12.
 | Lint / fix                                 | `npm run lint` / `npm run lint:fix`                                                   |
 | Format / check                             | `npm run format` / `npm run format:check`                                             |
 | Typecheck                                  | `npm run typecheck`                                                                   |
-| **Full check**                             | `npm run check` (format, lint, typecheck, unit tests, build)                          |
+| **Full check**                             | `npm run check` (format, lint, typecheck, unit tests, build, no test hook in bundle)  |
 | Full check + e2e                           | `npm run check:all`                                                                   |
 | Start the sync server (prod mode)          | `npm run start -w @knitpad/sync` then `curl http://127.0.0.1:1234/health`             |
 | Preview the production web build           | `npm run build -w @knitpad/web && npm run preview -w @knitpad/web`                    |

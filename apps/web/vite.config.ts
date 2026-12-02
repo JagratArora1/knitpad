@@ -6,6 +6,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   // One .env at the repo root serves both apps. Only VITE_* variables reach the client bundle.
   envDir: '../../',
+  // `window.__knitpad` for end-to-end tests (D44): only when KNITPAD_TEST_HOOK=1 at build time.
+  define: { __KNITPAD_TEST_HOOK__: JSON.stringify(process.env['KNITPAD_TEST_HOOK'] === '1') },
   plugins: [
     react(),
     tailwindcss(),

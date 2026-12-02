@@ -1,0 +1,96 @@
+import { formatDocName, isValidId, NOTE_FIELDS } from '@knitpad/shared';
+import * as Y from 'yjs';
+import type { LocalStore } from '../local-store/index.ts';
+import type { SyncState, SyncStatusSource } from '../sync/sync-client.ts';
+
+/**
+ * What end-to-end tests read through `window.__knitpad` (M3, D44). Only builds made with
+ * `KNITPAD_TEST_HOOK=1` (Playwright's) include this module; production bundles don't, and
+ * `scripts/check-bundle.mjs` plus the deploy smoke check assert that.
+ */
+export interface KnitpadTestHook {
+  /** The doc name of the note at `location` (`/w/<ws>/n/<id>`), or null elsewhere. */
+  readonly currentNote: () => string | null;
+  /** A note doc's shared content (the XML fragment as a string) and meta, once loaded locally. */
+  readonly noteJson: (name?: string) => Promise<NoteJson>;
+  /** A hash of the doc's state vector: equal hashes mean the same set of changes. */
+  readonly stateVectorHash: (name?: string) => Promise<string>;
+  /** The status pill's state, or null when the app runs local-only. */
+  readonly syncState: () => SyncState | null;
+}
+
+export interface NoteJson {
+  content: string;
+  meta: Record<string, unknown>;
+}
+
+declare global {
+  interface Window {
+    __knitpad?: KnitpadTestHook;
+  }
+}
+
+const NOTE_PATH = /^\/w\/([^/]+)\/n\/([^/]+)\/?$/;
+
+export function noteNameFromPath(pathname: string): string | null {
+  const match = NOTE_PATH.exec(pathname);
+  const [, workspaceId, docId] = match ?? [];
+  if (workspaceId === undefined || docId === undefined) return null;
+  if (!isValidId(workspaceId) || !isValidId(docId)) return null;
+  return formatDocName({ workspaceId, kind: 'note', docId });
+}
+
+/** FNV-1a, 64-bit: a short, stable fingerprint (not a security hash). */
+function fnv1a64(text: string): string {
+  let hash = 0xcbf29ce484222325n;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= BigInt(text.charCodeAt(i));
+    hash = BigInt.asUintN(64, hash * 0x100000001b3n);
+  }
+  return hash.toString(16).padStart(16, '0');
+}
+
+/** The state vector as sorted `client:clock` pairs, so equal sets of changes give equal strings. */
+export function stateVectorKey(doc: Y.Doc): string {
+  return [...Y.decodeStateVector(Y.encodeStateVector(doc)).entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([client, clock]) => `${String(client)}:${String(clock)}`)
+    .join(',');
+}
+
+export function createTestHook(options: {
+  localStore: LocalStore;
+  sync: SyncStatusSource | null;
+  pathname?: () => string;
+}): KnitpadTestHook {
+  const pathname = options.pathname ?? (() => window.location.pathname);
+  const currentNote = () => noteNameFromPath(pathname());
+
+  /** Reads a doc through the LocalStore: the live, shared Y.Doc when the doc is open. */
+  async function withDoc<T>(name: string | undefined, read: (doc: Y.Doc) => T): Promise<T> {
+    const target = name ?? currentNote();
+    if (target === null) throw new Error('no note is open and no doc name was given');
+    const handle = options.localStore.openDoc(target);
+    try {
+      await handle.whenSynced;
+      return read(handle.doc);
+    } finally {
+      await handle.destroy();
+    }
+  }
+
+  return {
+    currentNote,
+    noteJson: (name) =>
+      withDoc(name, (doc) => ({
+        content: doc.getXmlFragment(NOTE_FIELDS.content).toJSON(),
+        meta: doc.getMap(NOTE_FIELDS.meta).toJSON(),
+      })),
+    stateVectorHash: (name) => withDoc(name, (doc) => fnv1a64(stateVectorKey(doc))),
+    syncState: () => options.sync?.getSnapshot() ?? null,
+  };
+}
+
+export function installTestHook(options: Parameters<typeof createTestHook>[0]): void {
+  window.__knitpad = createTestHook(options);
+}

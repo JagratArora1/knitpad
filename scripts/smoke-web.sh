@@ -45,6 +45,11 @@ expect_body() {
   if grep -qF -- "$2" "$tmp/body"; then pass "$1 body contains \"$2\""; else fail "$1 body lacks \"$2\""; fi
 }
 
+# expect_no_body <path> <substring>: checks the last fetched response's body does not contain it.
+expect_no_body() {
+  if grep -qF -- "$2" "$tmp/body"; then fail "$1 body contains \"$2\""; else pass "$1 body lacks \"$2\""; fi
+}
+
 echo "Smoke-checking $base"
 
 expect_status / 200
@@ -65,6 +70,9 @@ expect_status /assets/does-not-exist.js 404
 # Hashed assets are immutable.
 if [ -n "$asset" ]; then
   expect_status "$asset" 200
+  # The end-to-end test hook (D44) never ships: neither its global nor its chunk's name.
+  expect_no_body "$asset" '__knitpad'
+  expect_no_body "$asset" 'knitpad-test-hook'
   expect_header "$asset" cache-control immutable
 else
   fail "/ does not reference a hashed /assets/index-*.js bundle"

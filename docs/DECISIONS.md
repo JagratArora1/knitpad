@@ -612,3 +612,27 @@ git push`; GitHub then marks the PR merged. Found on PR #1: Vercel's Hobby plan 
   the lone halves until it re-renders. Browsers move the caret by whole characters, so only the
   API can reach such a position; the test maps positions off surrogate pairs. Noted for the M3
   ARCHITECTURE section on what convergence does not guarantee.
+
+## D44. The e2e test hook `window.__knitpad` is a build-time switch (M3)
+
+- **Date:** 2026-12-02
+- **Context:** Playwright tests a production build (`vite build` plus `vite preview`, with the
+  service worker), so "non-production builds only" can't key off Vite's mode.
+- **Decision:** `apps/web/vite.config.ts` defines `__KNITPAD_TEST_HOOK__` as the literal
+  `process.env.KNITPAD_TEST_HOOK === '1'`. `main.tsx` imports `lib/test-hook/knitpad-test-hook.ts`
+  dynamically inside `if (__KNITPAD_TEST_HOOK__)`, so every other build constant-folds the branch
+  away and emits neither the import nor the chunk. Only `e2e/playwright.config.ts` sets the
+  variable. The hook reads docs through the LocalStore (the same live Y.Doc as the editor):
+  `currentNote()`, `noteJson(name?)` (content fragment and meta), `stateVectorHash(name?)` (FNV-1a
+  64 of the sorted `client:clock` pairs; a fingerprint, not a security hash) and `syncState()`.
+- **Asserted in three places:** `npm run check:bundle` (part of `npm run check`, after the build)
+  fails if any built JS or HTML contains `__knitpad` or `knitpad-test-hook`;
+  `scripts/smoke-web.sh` checks the deployed bundle for both strings (it passed against production
+  on 2026-12-02); `e2e/tests/sync-status.spec.ts` reads both people's notes through the hook, so a
+  build without it fails the e2e run.
+- **Comparing copies:** read every copy in the same poll and compare them with each other. A frozen
+  snapshot of one copy can go stale: opening a note can add a change of the opener's own, after
+  which no later copy matches the snapshot (the first version of the sync-status check timed out
+  that way).
+- **Multi-person specs** set a 60 s timeout: two browser contexts took up to 27 s on Jagrat's PC
+  while another job held the CPU, against Playwright's 30 s default.
