@@ -717,3 +717,24 @@ git push`; GitHub then marks the PR merged. Found on PR #1: Vercel's Hobby plan 
   - With 10 runs per size, p95 is the slowest run.
   - A browser adds IndexedDB and the editor; deployed numbers with real networks are M7 and M8
     work.
+
+## D47. M4 runs in four pull requests, in a fresh session
+
+- **Date:** 2026-12-02
+- **Context:** Jagrat asked how many Claude tokens and how much time M4 would take. M3's long
+  session re-read a large context on every step, and its seven PRs each needed several rounds of
+  CI and review checks. M4 is about 15 to 20 hours of work (an estimate).
+- **Decision:** with Jagrat's agreement:
+  - M4 starts in a fresh session.
+  - It runs in four PRs that keep PLAN's task order. Each PR is reviewed by codewarden and merged by
+    fast-forward (D41).
+    1. **Accounts and server workspaces** (boxes 1 and 2).
+    2. **Board** (boxes 3 and 4).
+    3. **Sharing and permissions** (boxes 5 to 7).
+    4. **M4 end-to-end tests and acceptance** (box 8).
+  - The 10x convergence step still runs only on PRs that touch sync, storage or the editor (D45).
+- **Consequences:**
+  - Each PR is larger, so its description lists its parts and their tests.
+  - Accounts live on the sync server (`/auth/*`, ARCHITECTURE), which is hosted only in M8. In M4,
+    Google sign-in uses a local redirect URI that Jagrat adds to the OAuth client; the production
+    URI comes with the sync host in M8.

@@ -28,7 +28,7 @@ Quality bar: senior-level and interview-ready. Honest docs beat impressive docs.
    - rewrite `docs/STATUS.md` (≤ 40 lines): done this session, the exact next task, open issues, last-verified commands;
    - add an entry to `docs/DECISIONS.md` for any design or dependency choice;
    - commit (no trailer, see Hard rules) on the task's branch, push, and open a pull request (D41).
-5. Pull requests (D41): one branch per task (`m3/<topic>`). Wait for CI and codewarden's review (its check
+5. Pull requests (D41): one branch per task (`m3/<topic>`), or per planned group of tasks (M4: four PRs, D47). Wait for CI and codewarden's review (its check
    run and PR review). Fix real findings on the branch; answer false positives with a reply comment
    `/codewarden fp <reason>` (in Git Bash prefix `gh` with `MSYS_NO_PATHCONV=1`). Once CI is green and
    the review is posted, merge by fast-forward from the branch: `git fetch origin && git push origin

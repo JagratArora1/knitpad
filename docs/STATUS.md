@@ -4,22 +4,24 @@
 **Live:** https://knitpad.jagratarora.com, deployed by CI after every green push to `main`.
 **Workflow (from 2026-12-02, D41):** a branch and pull request per task; codewarden reviews each PR; merged by fast-forward when CI is green.
 
-## This session (2026-12-02): M3, complete
+## Last session (2026-12-02): M3, complete
 
-M3 acceptance met: property suites run 200 times each in CI and pass; the convergence suite passed 10 times
-each with no retries locally (20/20) and in CI (PR #5). Seven PRs (#1 to #7), each reviewed by codewarden.
-
-- `fast-check` 4.10.2 (D40); status pill "All changes synced" / "Offline, N changes not synced" (D39).
-- Property tests on raw Yjs (D42) and real TipTap editors (D43), 200 runs each in CI; `FC_SEED` replays.
-- They found a real bug: TipTap's select-all reset fired on remote changes; fixed by `KeepRemoteBlocks`.
-- Test hook `window.__knitpad` (D44), in Playwright's builds only; `check:bundle` and the smoke check guard it.
-- Convergence e2e (D45): 3 people offline, random reconnect order, server killed and restarted. The app
-  reconnects at once on `online`. Long divergence (D46): 2,000 missed edits caught up in p50 108 ms.
+M3 acceptance met (D39 to D46): property suites 200 runs each in CI; convergence suite 20/20 with no retries
+locally and in CI. PRs #1 to #7, each reviewed by codewarden. Found and fixed: remote changes could reset
+headings (`KeepRemoteBlocks`). The app reconnects at once when back online.
 
 ## Next task (exact)
 
-When Jagrat says continue: M4, first box (accounts: email and password plus Google, D29; install M4's
-listed dependencies first under the 14-day rule).
+Only when Jagrat says continue, in a fresh session. M4 runs as four PRs (D47), each with tests and docs:
+
+1. **Accounts and server workspaces** (boxes 1 and 2): choose the auth approach and password hash (DECISIONS);
+   sign-up and sign-in, Resend mails, Google OAuth on the sync server (`/auth/*`), session cookie,
+   `/auth/token`; `users`, `workspaces`, `memberships`; roles from membership; "publish this local workspace".
+   First give Jagrat the exact local Google redirect URI to add.
+2. **Board** (boxes 3 and 4): fractional-index and drag-and-drop libraries (14-day rule, DECISIONS), board
+   operations with fast-check, board UI with a full keyboard path.
+3. **Sharing** (boxes 5 to 7): share links, read-only UX and share dialog, sign out and clear this device.
+4. **Acceptance** (box 8): M4 e2e specs, docs, M4 ✅.
 
 ## Open issues
 
@@ -31,7 +33,7 @@ listed dependencies first under the 14-day rule).
 
 ## Last verified (2026-12-02)
 
-- `npm run check:all` locally before each M3 PR; CI and codewarden green on PRs #1 to #7.
+`npm run check:all` locally before each M3 PR; CI and codewarden green on PRs #1 to #7.
 
 ## Jagrat must do or decide
 
