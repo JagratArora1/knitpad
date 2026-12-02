@@ -6,20 +6,20 @@
 
 ## This session (2026-12-02)
 
-- M3 started: `fast-check` 4.10.2 installed (D40).
-- Sync status (D39): "All changes synced", "Syncing…" (after 800 ms unacknowledged) or "Offline, N changes
-  not synced" from the providers' unsynced-change counts; screen readers hear it without the count. Unit
-  tests plus `e2e/tests/sync-status.spec.ts` (offline in Chromium, back online, a second person gets the edits).
+- M3 started: `fast-check` 4.10.2 (D40). Sync status (D39): "All changes synced", "Syncing…" (after 800 ms)
+  or "Offline, N changes not synced"; screen readers hear it without the count; unit and e2e tests.
 - codewarden reviews knitpad's PRs (D41); PR #1 had no findings. Vercel blocked its preview (noreply author
   on GitHub's merge commit), so previews build the PR head and merges fast-forward `main`.
 - Property tests on raw Yjs (D42): 2–4 replicas, random text/map/array edits, partitions, reordering and
   duplicates; identical JSON with nothing pending, and re-applying updates changes nothing. `FC_RUNS`
   (CI 200), `FC_SEED`/`FC_PATH` replay a failure.
+- Editor property tests (D43) found a real bug: TipTap's select-all-and-delete reset fired on a remote change
+  and turned headings into paragraphs; fixed with `KeepRemoteBlocks`, with a regression test.
 
 ## Next task (exact)
 
-M3, third box: property tests on the editor layer (headless TipTap editors on separate Y.Docs, random
-commands, identical `editor.getJSON()`). Written locally with a fix for the bug it found (D43); next PR.
+M3, fourth box: test hook `window.__knitpad` (doc JSON, state-vector hash) in non-production builds for
+Playwright, excluded from the production bundle (assert it in a test).
 
 ## Open issues
 
@@ -32,7 +32,7 @@ commands, identical `editor.getJSON()`). Written locally with a fix for the bug 
 
 ## Last verified (2026-12-02)
 
-- `npm run check:all` locally before each M3 PR; CI green on PR #1 and its production deploy from `main`.
+- `npm run check:all` locally before each M3 PR; CI and codewarden green on PRs #1 and #2.
 
 ## Jagrat must do or decide
 

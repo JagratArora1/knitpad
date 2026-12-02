@@ -585,3 +585,30 @@ git push`; GitHub then marks the PR merged. Found on PR #1: Vercel's Hobby plan 
 - **Checked that it can fail:** with one direction of the final exchange left out, both properties
   failed within 2 runs and shrank to a single insert (2026-12-02). 200 runs of each take about
   1 s on Jagrat's PC.
+
+## D43. Editor-layer property tests, and two things they found (M3)
+
+- **Date:** 2026-12-02
+- **Decision:** `apps/web/src/features/editor/editor-convergence.property.test.ts` runs 2 or 3
+  headless TipTap editors (jsdom), each bound to its own Y.Doc through `noteExtensions` as in the
+  app, through the same lossy network as D42. Commands: typing, deleting ranges, toggling bold,
+  italic, strike and code, splitting blocks, joining backward, and toggling headings 2 and 3,
+  bullet and ordered lists and blockquotes, at positions a caret can reach. After a full exchange
+  every editor's `getJSON()` is identical and every doc's `content` fragment is identical. 200
+  runs took 10 to 20 s on Jagrat's PC (1,000 runs passed once, 2026-12-02); the test allows 120 s.
+- **Found 1, fixed (`KeepRemoteBlocks`):** TipTap's core `clearDocument` rule (@tiptap/core 3.33.0)
+  turns every block into a paragraph when a transaction leaves a fully selected document without
+  text. A remote change met those conditions: B had an empty note (a heading and a paragraph)
+  fully selected while A's two empty lines arrived. B's editor then showed paragraphs where every
+  doc had a heading, the binding never wrote that change to Yjs (it ignores changes made while it
+  applies remote ones), and B's next keystroke would have written the loss to everyone. The rule
+  skips transactions marked `preventClearDocument`, so `KeepRemoteBlocks` marks every transaction
+  that comes from Yjs (`ySyncPluginKey` meta with `isChangeOrigin`: remote changes and undo/redo)
+  in `filterTransaction`, which runs before any plugin's `appendTransaction`. Regression tests: the
+  counterexample by hand (fails without the extension), and a person's own select-all and delete
+  still resets the blocks.
+- **Found 2, out of scope:** a position between the two halves of a surrogate pair (inside `🧶`)
+  makes the editor and Yjs disagree: Yjs stores U+FFFD for split halves while ProseMirror keeps
+  the lone halves until it re-renders. Browsers move the caret by whole characters, so only the
+  API can reach such a position; the test maps positions off surrogate pairs. Noted for the M3
+  ARCHITECTURE section on what convergence does not guarantee.
