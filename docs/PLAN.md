@@ -78,7 +78,7 @@ Install at start: nothing new expected (verify `@hocuspocus/*` 4.8.0 still curre
 - Two-context e2e passes; server restart test passes; auth tests pass (including viewer read-only enforced server-side).
 - `bench/results/sync-latency-local-*.json` exists with real measurements.
 
-## M3. Offline edits, reconnect, convergence and property tests
+## M3. Offline edits, reconnect, convergence and property tests ✅
 
 **Goal:** prove convergence under partitions, not just claim it.
 
@@ -90,7 +90,7 @@ Install at start: `fast-check`.
 - [x] Test hook: in non-production builds expose `window.__knitpad` (doc JSON, state-vector hash) for Playwright; excluded from the production bundle (assert in a test).
 - [x] Playwright convergence suite (`e2e/tests/convergence.spec.ts`): 3 contexts open one note; all go offline; each makes different overlapping edits (start, middle, end, overlapping delete, formatting); reconnect in a random order; assert identical document JSON in all three. Repeat with the server restarted while clients are offline.
 - [x] Long-divergence scenario: one client offline through 500+ remote edits, then reconnects; converges; measure reconnect sync time.
-- [ ] ARCHITECTURE: document what convergence guarantees and what it does not (intent, e.g. concurrent format and delete).
+- [x] ARCHITECTURE: document what convergence guarantees and what it does not (intent, e.g. concurrent format and delete).
 
 **Acceptance:**
 

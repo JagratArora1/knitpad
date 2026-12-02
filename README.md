@@ -3,11 +3,13 @@
 **Local-first collaborative notes and boards: works fully offline, and every device's edits merge
 without conflicts when it reconnects.**
 
-> Status: in development, milestone M0 complete (scaffold, tooling, CI). Features below are **planned**
-> unless marked as working. See [docs/PLAN.md](docs/PLAN.md).
+> Status: in development. Milestones M0 to M3 are complete: the offline editor, live collaboration and
+> the convergence proofs. Features below are **planned** unless marked as working. See
+> [docs/PLAN.md](docs/PLAN.md).
 
-**Live:** <https://knitpad.jagratarora.com>. Milestone M1 works there today: rich-text notes saved in your
-browser, usable offline as an installable app. It runs local-only because the sync server isn't deployed yet.
+**Live:** <https://knitpad.jagratarora.com>: rich-text notes saved in your browser, usable offline as an
+installable app. It runs local-only because the sync server isn't deployed yet (M8); collaboration works
+against a local sync server.
 
 ## The problem
 
@@ -23,7 +25,7 @@ same document when they land, with no "conflict" dialog and no lost work.
 | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                                    | Notes working (M1); boards planned (M4)              |
 | Fully usable offline: installable PWA with IndexedDB persistence                                          | Working (M1), tested offline in Playwright           |
-| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Sync working (M2); partition proofs in M3            |
+| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Working (M2, M3); proven by the tests below          |
 | Live collaboration with presence, cursors and avatars                                                     | Working (M2) with a local sync server; hosted in M8  |
 | Share links with view or edit permission, enforced on the server                                          | Planned (M4); permission model in M0                 |
 | Version history and snapshots with restore; per-user undo and redo                                        | Planned (M5)                                         |
@@ -126,7 +128,25 @@ and [D19](docs/DECISIONS.md).
 
 ## How it is tested and measured
 
-What exists now (M0):
+What exists now (M0 to M3):
+
+- **Property tests** (Vitest and fast-check, 200 random scenarios each in CI):
+  - Raw Yjs: 2 to 4 copies under partitions, reordering and duplicate delivery.
+  - Real TipTap editors: random typing, deletes, marks, splits, joins, headings and lists.
+  - Every copy must end identical. The editor suite found a real collaboration bug: a remote change
+    could reset someone's headings ([D43](docs/DECISIONS.md)).
+- **Convergence under partitions** (Playwright):
+  - Three browsers edit one note offline with overlapping changes and reconnect in random order. A
+    second run kills and restarts the sync server while they are offline.
+  - Every copy must end identical.
+  - On pull requests that touch sync, storage or the editor, CI runs it 10 times with no retries.
+- **Measured on localhost** (from `bench/results/` only):
+  - Sync latency: p50 1.578 ms, p95 3.162 ms over 1,000 edits ([D38](docs/DECISIONS.md)).
+  - Catch-up after 2,000 missed edits: p50 108 ms, p95 218 ms ([D46](docs/DECISIONS.md)), on a busy
+    machine.
+  - Real-network numbers come with deployment (M7, M8).
+- **Security review on every pull request** by [codewarden](https://codewarden.jagratarora.com), an AI
+  reviewer built by the same author.
 
 - **CRDT convergence smoke tests** (Vitest): concurrent text inserts at the same position, a card moved
   to two different columns concurrently (ends up in exactly one), and three replicas converging regardless
@@ -141,11 +161,8 @@ What exists now (M0):
 
 Planned proof (results will be published here only once measured):
 
-- **Convergence under partitions:** Playwright drives 2–3 browser contexts that go offline, edit the same
-  document concurrently, reconnect in random order and must end with identical state (M3).
-- **Property tests:** fast-check generates random concurrent operations and delivery orders; every run must converge (M3).
-- **Performance:** load time for a 10k-block document, keystroke latency, sync latency (p50/p95) and bundle
-  size, measured and published with machine details (M2, M7).
+- **Performance:** load time for a 10k-block document, keystroke latency, multi-client and deployed sync
+  latency, and bundle size, measured and published with machine details (M7).
 - **Accessibility:** axe on every route and dialog plus a documented keyboard and screen-reader pass (M7).
 
 | Metric                                         | Result           |

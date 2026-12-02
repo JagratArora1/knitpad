@@ -1,26 +1,25 @@
 # Status
 
-**Current milestone:** M3 (offline edits, reconnect, convergence and property tests). M0, M1 (D20–D27), the design pass (D28) and M2 (D30–D38) are complete.
+**Current milestone:** M4 (workspaces, kanban board, share links, permissions, accounts), not started: **paused after M3 until Jagrat says to continue.** M0 to M3 and the design pass are complete.
 **Live:** https://knitpad.jagratarora.com, deployed by CI after every green push to `main`.
 **Workflow (from 2026-12-02, D41):** a branch and pull request per task; codewarden reviews each PR; merged by fast-forward when CI is green.
 
-## This session (2026-12-02)
+## This session (2026-12-02): M3, complete
 
-- `fast-check` 4.10.2 (D40). Sync status (D39): "All changes synced", "Syncing…" or "Offline, N changes not
-  synced". codewarden reviews each PR (D41); merges fast-forward `main` (Vercel blocks noreply authors).
-- Property tests on raw Yjs (D42): random edits, partitions, reordering, duplicates; identical JSON, nothing
-  pending, re-applying is a no-op. `FC_RUNS` (CI 200); `FC_SEED`/`FC_PATH` replay a failure.
-- Editor property tests (D43) found a real bug: TipTap's select-all-and-delete reset fired on a remote change
-  and turned headings into paragraphs; fixed with `KeepRemoteBlocks`, with a regression test.
+M3 acceptance met: property suites run 200 times each in CI and pass; the convergence suite passed 10 times
+each with no retries locally (20/20) and in CI (PR #5). Seven PRs (#1 to #7), each reviewed by codewarden.
+
+- `fast-check` 4.10.2 (D40); status pill "All changes synced" / "Offline, N changes not synced" (D39).
+- Property tests on raw Yjs (D42) and real TipTap editors (D43), 200 runs each in CI; `FC_SEED` replays.
+- They found a real bug: TipTap's select-all reset fired on remote changes; fixed by `KeepRemoteBlocks`.
 - Test hook `window.__knitpad` (D44), in Playwright's builds only; `check:bundle` and the smoke check guard it.
-- Convergence e2e (D45): 3 people offline, overlapping edits, random reconnect order, plus a killed and
-  restarted server; 20/20 locally and on CI. The app now reconnects at once on the `online` event.
-- Long divergence (D46): a client offline through 600 remote edits converges; `npm run bench:reconnect`:
-  2,000 missed edits caught up in p50 108 ms, p95 218 ms (localhost, busy machine).
+- Convergence e2e (D45): 3 people offline, random reconnect order, server killed and restarted. The app
+  reconnects at once on `online`. Long divergence (D46): 2,000 missed edits caught up in p50 108 ms.
 
 ## Next task (exact)
 
-M3, last box: the ARCHITECTURE convergence section (written; next PR). Then stop until Jagrat says continue.
+When Jagrat says continue: M4, first box (accounts: email and password plus Google, D29; install M4's
+listed dependencies first under the 14-day rule).
 
 ## Open issues
 
@@ -32,7 +31,7 @@ M3, last box: the ARCHITECTURE convergence section (written; next PR). Then stop
 
 ## Last verified (2026-12-02)
 
-- `npm run check:all` locally before each M3 PR; CI and codewarden green on PRs #1 to #5.
+- `npm run check:all` locally before each M3 PR; CI and codewarden green on PRs #1 to #7.
 
 ## Jagrat must do or decide
 

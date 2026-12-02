@@ -171,13 +171,55 @@ sequenceDiagram
   Note over A: network drops; edits continue into Y.Doc + IndexedDB
   B->>S: edits (applied, broadcast)
   A->>A: edits (local only)
-  Note over A: network returns; provider reconnects with backoff
+  Note over A: network returns; the client reconnects at once (D45)
   A->>S: sync step 1 (Alice's state vector)
   S-->>A: Bob's updates Alice lacks
   A->>S: Alice's offline updates
   S-->>B: Alice's updates (broadcast)
   Note over A,B: Both replicas now hold the same update set, so they are identical.
 ```
+
+### What convergence guarantees, and what it doesn't (M3)
+
+**Guaranteed, and tested:**
+
+- **Same updates, same document.** Copies that have received the same set of updates are identical,
+  whatever the order, however late, and however often each update arrived. The raw Yjs property tests
+  (D42) check this for 2 to 4 copies under partitions, reordering and duplicates, for text, maps and
+  arrays, 200 random scenarios per CI run. Re-applying an update changes nothing.
+- **Every editor shows the shared document.** After an exchange, every TipTap editor's document is
+  identical across copies, for random typing, deletes, marks, splits, joins, headings, lists and
+  quotes (D43). These tests found a case where one editor stopped matching its own data (TipTap's
+  select-all-and-delete reset firing on a remote change); `KeepRemoteBlocks` fixes it.
+- **End to end, through the real app and server.** Three people with overlapping offline edits
+  converge in any reconnect order, also when the sync server is killed and restarted from its
+  SQLite file while they are offline. Someone opening the note afterwards gets the same document
+  from the server (D45; CI runs it 10 times on PRs that touch sync, storage or the editor).
+- **Nothing is lost by staying offline.** A client offline through 2,000 remote edits catches up
+  when it reconnects. On localhost, with the machine busy, the median was 108 ms (D46,
+  `bench/results/`).
+
+**Not guaranteed, by design:**
+
+- **Intent.** Convergence means every copy is the same, not that the result is what each person
+  meant:
+  - A word one person formats while another deletes it is gone, along with its formatting.
+  - Overlapping deletes remove the union of both ranges.
+  - Two people typing at the same spot get both texts, one after the other, in a fixed but
+    arbitrary order. That order comes from Yjs client IDs and causal history, not from clocks, so
+    "the later edit wins" doesn't apply either.
+  - Moving text is a delete plus an insert, so an edit someone else makes inside the moved text
+    stays with the deleted original and is lost.
+  - Concurrent block changes, such as one person making a paragraph a heading while another
+    splits it, give a well-formed document that may match neither intent.
+- **Single values: last writer wins.** Map keys (a note's title, a card's column and position, D9)
+  keep one of the concurrent writes.
+- **Positions inside a character.** A position between the two halves of a surrogate pair (inside
+  an emoji such as 🧶) is reachable only through the API, not the caret. There Yjs stores U+FFFD
+  for the split halves, while the editor keeps them until it re-renders (D43).
+- **The last moment before a tab closes.** IndexedDB writes are asynchronous; see Failure handling.
+- **The pill's count.** "Offline, N changes not synced" counts Yjs updates (about one per
+  keystroke) since the note was opened, not edits a person would count (D39).
 
 ### Share link (M4)
 
@@ -204,7 +246,7 @@ like any other edit, other users see it, and the restoring user can undo it.
 
 | Failure                                     | Behaviour                                                                                                                                                                                                              |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Network drops                               | Editing continues; IndexedDB persists. Status shows "Offline, N changes not synced" (M3). The provider reconnects with backoff.                                                                                        |
+| Network drops                               | Editing continues; IndexedDB persists. Status shows "Offline, N changes not synced" (D39). The client reconnects as soon as the browser reports it is online (D45), otherwise with the provider's backoff.             |
 | Sync server restarts                        | Clients reconnect and re-run sync step 1/2; nothing is lost because both sides keep full state. Pending debounced stores are flushed on graceful shutdown (`server.destroy()`).                                        |
 | Server crashes before a debounced store     | Up to `maxDebounce` (10 s) of server-side state may be missing, but every client that made those edits still has them and re-sends them on reconnect.                                                                  |
 | IndexedDB unavailable (private mode, quota) | Fall back to in-memory docs with a visible warning (M1). Request `navigator.storage.persist()` on first edit.                                                                                                          |
