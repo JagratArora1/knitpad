@@ -100,7 +100,12 @@ jobs:
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
+      # The PR's head commit, not GitHub's test merge commit: Vercel's Hobby plan blocks deploying a
+      # private repository's commit whose author it can't match to the account, and GitHub authors
+      # merge commits with the owner's noreply address (D41).
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -113,6 +118,8 @@ jobs:
         run: vercel build --token="$VERCEL_TOKEN"
       - name: Deploy the prebuilt output
         id: deploy
+        # Vercel shows a blocked deployment as "Building…" forever; fail instead of waiting (D41).
+        timeout-minutes: 5
         run: |
           vercel deploy --prebuilt --json --token="$VERCEL_TOKEN" > "$RUNNER_TEMP/deploy.json"
           url="$(jq -r '.deployment.url // .url // empty' "$RUNNER_TEMP/deploy.json")"
@@ -156,6 +163,8 @@ jobs:
         run: vercel build --prod --token="$VERCEL_TOKEN"
       - name: Deploy the prebuilt output to production
         id: deploy
+        # Vercel shows a blocked deployment as "Building…" forever; fail instead of waiting (D41).
+        timeout-minutes: 5
         run: |
           vercel deploy --prebuilt --prod --json --token="$VERCEL_TOKEN" > "$RUNNER_TEMP/deploy.json"
           deployment="$(jq -r '.deployment.url // .url // empty' "$RUNNER_TEMP/deploy.json")"

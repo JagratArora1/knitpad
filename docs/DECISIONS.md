@@ -552,9 +552,15 @@ on or before 2026-11-09, see CLAUDE.md).
 - **Decision:** from M3 on, each task goes on a branch (`m3/<topic>`) and a pull request. CI
   (check, e2e, a preview deploy) and codewarden's review run on it; real findings are fixed on the
   branch, false positives get a `/codewarden fp <reason>` reply (which feeds codewarden's eval
-  candidates), and the PR is squash-merged into `main` once CI is green and the review is posted.
-  Merging deploys production as before. No force-pushes; no `Co-Authored-By` trailer in the
-  squash commit.
+  candidates), and the PR is merged once CI is green and the review is posted.
+- **Merging by fast-forward, not on GitHub:** `git switch main && git merge --ff-only <branch> &&
+git push`; GitHub then marks the PR merged. Found on PR #1: Vercel's Hobby plan blocked the
+  preview ("the commit author doesn't have permission to create deployments") because CI deployed
+  GitHub's test merge commit, authored with Jagrat's noreply address; a squash or merge commit made
+  on GitHub would carry the same author and block production. So `main` only gets Jagrat's own
+  commits, preview deploys check out the PR's head commit, and both deploy steps time out after
+  5 minutes (a blocked deployment otherwise shows "Building…" until the job's limit). Branches
+  start from the latest `main`, so the fast-forward works without a rebase; never force-push.
 - **Privacy:** knitpad stays private. codewarden's hosted reviews run in the public codewarden
   repository's Actions; their run titles show the repository name, PR number and commit SHA, and
   their logs show only IDs, counts, token use and cost (checked on a private-repo run,

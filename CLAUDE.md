@@ -30,8 +30,10 @@ Quality bar: senior-level and interview-ready. Honest docs beat impressive docs.
    - commit (no trailer, see Hard rules) on the task's branch, push, and open a pull request (D41).
 5. Pull requests (D41): one branch per task (`m3/<topic>`). Wait for CI and codewarden's review (its check
    run and PR review). Fix real findings on the branch; answer false positives with a reply comment
-   `/codewarden fp <reason>` (in Git Bash prefix `gh` with `MSYS_NO_PATHCONV=1`). Squash-merge with
-   `gh pr merge --squash --delete-branch` once CI is green and the review is posted, then pull `main`.
+   `/codewarden fp <reason>` (in Git Bash prefix `gh` with `MSYS_NO_PATHCONV=1`). Once CI is green and
+   the review is posted, merge by fast-forward: `git switch main && git merge --ff-only <branch> && git push`,
+   then delete the branch. Never merge on GitHub: its merge and squash commits carry a noreply author,
+   which Vercel's Hobby plan refuses to deploy (D41).
 
 When a milestone starts, install its listed dependencies first (supply-chain rule below) and record them.
 
