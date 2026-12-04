@@ -101,12 +101,12 @@ Install at start: `fast-check`.
 
 **Goal:** multi-document workspaces, a collaborative board, and real accounts with sharing.
 
-Install at start: a fractional-index library (or write one with tests: decide), a drag-and-drop library (decide: see ARCHITECTURE open question 4), and the OAuth/OIDC client for the chosen identity provider (open question 1). Accounts needed no new package: argon2id is built into Node and jose verifies Google's ID tokens (D48).
+Install at start: a fractional-index library (or write one with tests: decide), a drag-and-drop library (decide: see ARCHITECTURE open question 4), and the OAuth/OIDC client for the chosen identity provider (open question 1). Accounts needed no new package: argon2id is built into Node and jose verifies Google's ID tokens (D48). The board uses our own fractional keys and Pragmatic drag and drop with our own keyboard path (D49).
 
 - [x] Accounts with email and password plus "Continue with Google" (D29): pick the auth library or own routes, and the email sender for verification and password reset (DECISIONS entries). Implement sign-up, sign-in, Google OAuth, `/auth/callback`, HttpOnly Secure SameSite=Lax session cookie, `/auth/token` returning a 15-minute connect JWT; `users` table; tests.
 - [x] Workspaces server-side: `workspaces` and `memberships` tables; `onAuthenticate` resolves role from membership; "publish this local workspace" flow; tests.
-- [ ] Board operations in `packages/shared/src/board.ts`: add/rename/delete column, add/edit/delete card, move card (column + fractional position). Unit tests + fast-check property: every card in exactly one column, order is total and identical across replicas.
-- [ ] Board UI at `/w/$workspaceId/b/$docId`: columns and cards, drag and drop plus a full keyboard path (pick up, move, drop, cancel) with `aria-live` announcements; component tests.
+- [x] Board operations in `packages/shared/src/board.ts`: add/rename/delete column, add/edit/delete card, move card (column + fractional position). Unit tests + fast-check property: every card in exactly one column, order is total and identical across replicas.
+- [x] Board UI at `/w/$workspaceId/b/$docId`: columns and cards, drag and drop plus a full keyboard path (pick up, move, drop, cancel) with `aria-live` announcements; component tests.
 - [ ] Share links: create (view/edit, optional expiry), list, revoke; token = 32 random bytes, store SHA-256 only; `/s/$token` redemption issues a scoped JWT; tests for revoked, expired and view-only.
 - [ ] Permission UX: read-only editor and board for viewers (and server still enforces); share dialog accessible (focus trap, labelled).
 - [ ] "Sign out and clear local data on this device" with confirmation.

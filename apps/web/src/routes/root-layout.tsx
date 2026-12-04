@@ -24,7 +24,9 @@ export function RootLayout() {
                 className="kp-press flex items-center gap-2.5 rounded-xl px-1.5 py-1 text-[15px] font-semibold tracking-tight hover:bg-surface/70"
               >
                 <LogoMark />
-                knitpad
+                {/* Under 400 px the header also holds the sync pill and the account control: the
+                    mark alone shows, and the name stays for screen readers. */}
+                <span className="sr-only min-[400px]:not-sr-only">knitpad</span>
               </Link>
             </nav>
             <OnlineStatus sync={sync?.status ?? null} />

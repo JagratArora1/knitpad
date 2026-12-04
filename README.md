@@ -4,8 +4,8 @@
 without conflicts when it reconnects.**
 
 > Status: in development. Milestones M0 to M3 are complete: the offline editor, live collaboration and
-> the convergence proofs. M4 is under way: accounts and synced workspaces work against a local sync
-> server. Features below are **planned** unless marked as working. See
+> the convergence proofs. M4 is under way: kanban boards work, and accounts and synced workspaces
+> work against a local sync server. Features below are **planned** unless marked as working. See
 > [docs/PLAN.md](docs/PLAN.md).
 
 **Live:** <https://knitpad.jagratarora.com>: rich-text notes saved in your browser, usable offline as an
@@ -24,7 +24,7 @@ same document when they land, with no "conflict" dialog and no lost work.
 
 | Feature                                                                                                   | Status                                                                                               |
 | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                                    | Notes working (M1); boards planned (M4)                                                              |
+| Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                                    | Notes working (M1); boards working (M4), by mouse, touch or keyboard                                 |
 | Fully usable offline: installable PWA with IndexedDB persistence                                          | Working (M1), tested offline in Playwright                                                           |
 | Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Working (M2, M3); proven by the tests below                                                          |
 | Live collaboration with presence, cursors and avatars                                                     | Working (M2) with a local sync server; hosted in M8                                                  |
@@ -146,6 +146,10 @@ What exists now (M0 to M3):
   - Catch-up after 2,000 missed edits: p50 108 ms, p95 218 ms ([D46](docs/DECISIONS.md)), on a busy
     machine.
   - Real-network numbers come with deployment (M7, M8).
+- **Board property tests** (M4, [D49](docs/DECISIONS.md)): 2 to 4 copies of a board take random
+  column and card operations with random partial syncs; every copy must end identical, every card
+  shown exactly once, each column in one total order. The keyboard path (pick up, move, drop,
+  cancel, each step announced) is tested in components and in Playwright, with a mouse drag.
 - **Accounts** (M4, [D48](docs/DECISIONS.md)): sign-up only creates the account when its emailed link
   is used, sessions are HttpOnly cookies stored hashed, Google sign-in uses PKCE and a verified ID
   token, and the server resolves every connection's role from workspace memberships. Tested on the

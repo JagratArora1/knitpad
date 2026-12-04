@@ -6,6 +6,7 @@ import {
   notFound,
   type RouterHistory,
 } from '@tanstack/react-router';
+import { BoardPage } from './features/board/board-page.tsx';
 import { NotePage } from './features/editor/note-page.tsx';
 import { ResetPasswordPage } from './features/account/reset-password-page.tsx';
 import { SignInPage } from './features/account/sign-in-page.tsx';
@@ -124,13 +125,22 @@ const resetPasswordRoute = createRoute({
   component: ResetPasswordPage,
 });
 
+const boardRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'b/$docId',
+  beforeLoad: ({ params }) => {
+    if (!isValidId(params.docId)) throw notFound();
+  },
+  component: BoardPage,
+});
+
 const routeTree = rootRoute.addChildren([
   homeRoute,
   signInRoute,
   signUpRoute,
   verifyEmailRoute,
   resetPasswordRoute,
-  workspaceRoute.addChildren([workspaceIndexRoute, noteRoute]),
+  workspaceRoute.addChildren([workspaceIndexRoute, noteRoute, boardRoute]),
 ]);
 
 /** A doc closed this recently is reused if reopened (StrictMode, quick switches between notes). */

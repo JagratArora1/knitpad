@@ -28,6 +28,10 @@ export function noteDocName(workspaceId: string, noteId: string): string {
   return formatDocName({ workspaceId, kind: 'note', docId: noteId });
 }
 
+export function boardDocName(workspaceId: string, boardId: string): string {
+  return formatDocName({ workspaceId, kind: 'board', docId: boardId });
+}
+
 function readKey(storage: Storage | null): string | null {
   try {
     return storage?.getItem(DEFAULT_WORKSPACE_KEY) ?? null;

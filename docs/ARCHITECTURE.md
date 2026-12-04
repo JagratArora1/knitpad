@@ -43,7 +43,7 @@ flowchart LR
 | Note editor **(M1)**          | `apps/web/src/features/editor/`                                | TipTap bound to `NOTE_FIELDS.content` via Collaboration; caret and presence from M2; `KeepRemoteBlocks` (D43).                                                                                             |
 | Workspace index **(M1)**      | `apps/web/src/features/workspace/`                             | The workspace Y.Doc listing notes and boards for the sidebar.                                                                                                                                              |
 | Sync client **(M2)**          | `apps/web/src/lib/sync/`                                       | One `HocuspocusProviderWebsocket` shared by all open docs; a `HocuspocusProvider` per doc; token refresh; connection status and unsynced-change count (M3, D39); reconnects at once on `online` (D45).     |
-| Board **(M4)**                | `apps/web/src/features/board/`, `packages/shared/src/board.ts` | Pure board operations over Y.Doc (shared, unit- and property-tested) plus the UI.                                                                                                                          |
+| Board **(M4)**                | `apps/web/src/features/board/`, `packages/shared/src/board.ts` | Board operations and fractional keys over the Y.Doc (shared, unit- and property-tested), and the UI: Pragmatic drag and drop plus our own keyboard path (D49).                                             |
 | History **(M5)**              | `apps/web/src/features/history/`, `apps/sync/src/versions/`    | Snapshots, preview and restore.                                                                                                                                                                            |
 | Search **(M6)**               | `apps/web/src/features/search/`                                | Web Worker that embeds text chunks on-device and ranks by cosine similarity.                                                                                                                               |
 | Shared package **(M0)**       | `packages/shared/src/`                                         | Doc naming (`ws/<workspaceId>/<kind>/<docId>`), roles and actions, Y.Doc field names, plain-data types. Isomorphic: no DOM or Node types.                                                                  |
@@ -70,10 +70,11 @@ Field names are in `packages/shared/src/schema.ts`. Renaming one is a migration:
 | `board`     | `columns`: `Y.Map<columnId, Y.Map{ title, position }>`. `cards`: `Y.Map<cardId, Y.Map{ title, columnId, position, noteId? }>`. `meta`. |
 | `workspace` | `docs`: `Y.Map<docId, Y.Map{ kind, title, createdAt, deleted? }>`. `meta`: `{ name, createdAt }`.                                      |
 
-Board order uses fractional-index strings (`position`), sorted with the id as tie-breaker. A move is
-one write to `columnId` and `position`, so concurrent moves converge to one place (D9). A card whose
-`columnId` no longer exists (column deleted concurrently with a move into it) is shown in the first
-column and flagged, rather than dropped.
+Board order uses fractional-index strings (`position`, `packages/shared/src/fractional-index.ts`),
+sorted with the id as tie-breaker. A new key is random inside its gap, so concurrent drops into one gap
+almost never collide (D49). A move is one write to `columnId` and `position`, so concurrent moves
+converge to one place (D9). A card whose `columnId` no longer exists (column deleted concurrently with
+a move into it) is shown at the top of the first column, marked "recovered", rather than dropped.
 
 ### Server tables (M2–M5; SQLite in development, Postgres in production)
 
@@ -406,8 +407,8 @@ change needs a new deploy.
    forever). Leaning: full copies with retention (hourly for a day, daily for a month).
 3. **Embedding model (decide in M6).** Must have ONNX weights usable by transformers.js 4, small download,
    permissive license. Candidates to verify: all-MiniLM-L6-v2 family, newer small multilingual models.
-4. **Drag and drop library (decide in M4).** dnd-kit versus Pragmatic drag and drop: pick on keyboard and
-   screen-reader support, bundle size and maintenance at that time.
+4. **Drag and drop: decided (D49).** Pragmatic drag and drop for the pointer; our own keyboard path
+   with live-region announcements.
 5. **Hosting for the sync server (decide in M8).** With Neon Postgres as the production database (D30), the
    host needs no persistent disk, which widens the free options (check WebSocket support, idle sleep and
    current free allowances then, and record them).

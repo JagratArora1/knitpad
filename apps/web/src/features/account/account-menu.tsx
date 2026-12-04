@@ -45,7 +45,7 @@ export function AccountMenu() {
       <Link
         to="/sign-in"
         search={onAccountPage ? {} : { next: pathname }}
-        className="kp-press rounded-xl border border-line bg-surface/80 px-3 py-1.5 text-sm font-medium shadow-soft hover:shadow-lift"
+        className="kp-press shrink-0 whitespace-nowrap rounded-xl border border-line bg-surface/80 px-3 py-1.5 text-sm font-medium shadow-soft hover:shadow-lift"
       >
         Sign in
       </Link>

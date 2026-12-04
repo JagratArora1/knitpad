@@ -809,3 +809,60 @@ git push`; GitHub then marks the PR merged. Found on PR #1: Vercel's Hobby plan 
   suite uses the direct endpoint. Production uses `public`, which needs neither. The suite then
   passed against Neon, 37 of 37, leaving nothing behind.
 - **No new dependencies.**
+
+## D49. The board: our own fractional keys, Pragmatic drag and drop, our own keyboard path (M4)
+
+- **Date:** 2026-12-04
+- **Context:** M4's second PR (D47), PLAN boxes 3 and 4. Two choices were open: a fractional-index
+  library, and a drag-and-drop library (ARCHITECTURE open question 4).
+- **Fractional keys: our own (`packages/shared/src/fractional-index.ts`), no library.**
+  - Keys are base-62 digit strings read as fractions, compared as plain strings.
+  - `keyBetween` picks a random digit inside the gap and adds two random digits. When two people
+    drop cards into the same gap at once (offline, say), they almost never get the same key.
+    `fractional-indexing` (rocicorp, 4.0.0) is deterministic: both would get the same key, and
+    nothing could later be placed between the two cards.
+  - Equal keys still sort totally, by (key, id). A move into a gap between equal or malformed
+    neighbours lands just past them rather than failing.
+  - Appends and prepends take small steps, so keys grow about one digit per 15 cards added at the
+    same end. Keys are capped at 1024 characters as input, which allows some 15,000 appends to one
+    column end. Re-keying a column would be the remedy if a board ever got there.
+  - Property tests (fast-check) check two things for any bounds: the key lands strictly between
+    them, and any sequence of inserts keeps a list sorted.
+- **Board operations (`packages/shared/src/board.ts`):** add, rename and delete columns; add, edit,
+  delete and move cards. A move writes the card's `columnId` and `position` in one transaction
+  (D9).
+  - `readBoard` derives the view on every read: it sorts, groups and skips malformed entries.
+  - Deleting a column deletes the cards in it, as this device sees them. A card moved into a column
+    that someone deletes at the same time shows at the top of the first column, marked
+    "recovered". With no columns left, it is listed as waiting for one.
+  - Delete beats a concurrent edit.
+  - fast-check runs 2 to 4 replicas with random operations and random partial syncs. After a full
+    exchange it checks three properties: every replica shows the same board, every existing card
+    appears exactly once, and each column's order is total.
+  - fast-check 4.10.2 (D40) is now also a dev dependency of `@knitpad/shared`.
+- **Drag and drop: Pragmatic drag and drop.**
+  - Packages: `@atlaskit/pragmatic-drag-and-drop` 4.0.0 and `-hitbox` 3.0.0, both published
+    2026-09-24, Apache-2.0, maintained by Atlassian. Three small dependencies: `raf-schd`,
+    `bind-event-listener`, `@babel/runtime`.
+  - We import the non-deprecated entry points (`adapter/element-adapter`, `utils/combine`,
+    `closest-edge/*`).
+  - Rejected: `@dnd-kit/core`, which has had no release since 2024-12 (the classic line is in
+    maintenance), and `@dnd-kit/react`, which is still 0.x.
+  - Pragmatic leaves keyboard support to the app, and that suited us: the keyboard path is our
+    own (below), testable in jsdom, with announcements in our words.
+- **The keyboard path (`apps/web/src/features/board/`):**
+  - On a card's grip button, Space or Enter picks the card up. Up and Down move it within the
+    column; Left and Right move it to the neighbouring column at the same height. Space or Enter
+    drops it, and Escape cancels; tabbing away cancels too.
+  - The card is shown in place as it moves; nothing is written until it drops. Focus stays on the
+    grip, also when the card moves to another column's list.
+  - Every step is announced in an `aria-live` region ("Ship it: column Doing, position 2 of 3.").
+  - Pointer drops and keyboard drops share one slot model (`board-model.ts`, unit-tested) and end
+    in the same `moveCard`.
+- **UI:**
+  - Boards are listed in the sidebar under Notes. A new board offers "To do, Doing and Done" as a
+    starting set. Columns scroll sideways on a phone.
+  - Board titles live in the workspace index, like note titles. Each board doc's meta records
+    `createdAt` once.
+  - A Playwright spec drags cards with the mouse, moves one with the keyboard, reloads, and checks
+    that a second browser saw every move live.

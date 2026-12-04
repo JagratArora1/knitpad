@@ -9,12 +9,49 @@ import { WorkspaceSync } from './workspace-sync.tsx';
 
 export const DEFAULT_WORKSPACE_NAME = 'My notes';
 
-/** A workspace: the notes sidebar and, beside it, the open note (or an empty state). */
+const LINK_CLASS =
+  'relative block truncate rounded-xl px-3 py-2 text-[15px] text-muted transition-colors duration-150 ease-out before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:scale-y-0 before:rounded-full before:bg-accent before:transition-transform before:duration-300 before:ease-out hover:bg-raised hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-medium aria-[current=page]:text-ink aria-[current=page]:before:scale-y-100';
+
+const NEW_BUTTON_CLASS =
+  'kp-press inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-sm font-semibold text-on-accent shadow-soft hover:shadow-lift disabled:opacity-50';
+
+/** A group's heading row: its name and its "New …" button. */
+function GroupHeader({
+  id,
+  title,
+  action,
+  disabled,
+  onCreate,
+}: {
+  id: string;
+  title: string;
+  action: string;
+  disabled: boolean;
+  onCreate: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 px-1.5 pt-1">
+      <h2 id={id} className="text-xs font-semibold uppercase tracking-widest text-muted">
+        {title}
+      </h2>
+      <button type="button" onClick={onCreate} disabled={disabled} className={NEW_BUTTON_CLASS}>
+        <span aria-hidden="true" className="text-base leading-none">
+          +
+        </span>
+        {action}
+      </button>
+    </div>
+  );
+}
+
+/** A workspace: its notes and boards in the sidebar and, beside them, the open one (or an empty state). */
 export function WorkspaceLayout() {
   const { workspaceId } = useParams({ from: '/w/$workspaceId' });
   const workspace = useYDoc(workspaceDocName(workspaceId));
   const ready = workspace.status === 'ready' ? workspace.doc : null;
-  const notes = useWorkspaceEntries(ready).filter((entry) => entry.kind === 'note');
+  const entries = useWorkspaceEntries(ready);
+  const notes = entries.filter((entry) => entry.kind === 'note');
+  const boards = entries.filter((entry) => entry.kind === 'board');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -33,31 +70,30 @@ export function WorkspaceLayout() {
     void navigate({ to: '/w/$workspaceId/n/$docId', params: { workspaceId, docId } });
   }
 
+  function createBoard(): void {
+    if (ready === null) return;
+    const docId = createId();
+    addDocEntry(
+      ready,
+      { id: docId, kind: 'board', title: '', createdAt: Date.now() },
+      LOCAL_ORIGIN,
+    );
+    void navigate({ to: '/w/$workspaceId/b/$docId', params: { workspaceId, docId } });
+  }
+
   return (
     <div className="grid gap-6 md:grid-cols-[16.5rem_minmax(0,1fr)] md:gap-10">
       <aside
-        aria-labelledby="notes-heading"
+        aria-label="Workspace"
         className="h-fit space-y-4 rounded-2xl border border-line bg-surface/85 p-3 shadow-soft backdrop-blur md:sticky md:top-20"
       >
-        <div className="flex items-center justify-between gap-2 px-1.5 pt-1">
-          <h2
-            id="notes-heading"
-            className="text-xs font-semibold uppercase tracking-widest text-muted"
-          >
-            Notes
-          </h2>
-          <button
-            type="button"
-            onClick={createNote}
-            disabled={ready === null}
-            className="kp-press inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-sm font-semibold text-on-accent shadow-soft hover:shadow-lift disabled:opacity-50"
-          >
-            <span aria-hidden="true" className="text-base leading-none">
-              +
-            </span>
-            New note
-          </button>
-        </div>
+        <GroupHeader
+          id="notes-heading"
+          title="Notes"
+          action="New note"
+          disabled={ready === null}
+          onCreate={createNote}
+        />
         {workspace.status === 'loading' && (
           <p role="status" className="px-1.5 pb-1 text-sm text-muted">
             Loading your notes…
@@ -79,9 +115,39 @@ export function WorkspaceLayout() {
                   <Link
                     to="/w/$workspaceId/n/$docId"
                     params={{ workspaceId, docId: note.id }}
-                    className="relative block truncate rounded-xl px-3 py-2 text-[15px] text-muted transition-colors duration-150 ease-out before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:scale-y-0 before:rounded-full before:bg-accent before:transition-transform before:duration-300 before:ease-out hover:bg-raised hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-medium aria-[current=page]:text-ink aria-[current=page]:before:scale-y-100"
+                    className={LINK_CLASS}
                   >
                     {note.title === '' ? 'Untitled' : note.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+
+        <div className="border-t border-line/70 pt-3">
+          <GroupHeader
+            id="boards-heading"
+            title="Boards"
+            action="New board"
+            disabled={ready === null}
+            onCreate={createBoard}
+          />
+        </div>
+        {ready !== null && boards.length === 0 && (
+          <p className="px-1.5 pb-1 text-sm text-muted">No boards yet.</p>
+        )}
+        {boards.length > 0 && (
+          <nav aria-label="Boards">
+            <ul className="space-y-0.5">
+              {boards.map((board) => (
+                <li key={board.id} className="kp-enter">
+                  <Link
+                    to="/w/$workspaceId/b/$docId"
+                    params={{ workspaceId, docId: board.id }}
+                    className={LINK_CLASS}
+                  >
+                    {board.title === '' ? 'Untitled board' : board.title}
                   </Link>
                 </li>
               ))}
