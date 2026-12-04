@@ -1,5 +1,5 @@
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
-import { parseDocName } from '@knitpad/shared';
+import { parseDocName, SHARE_REVOKED_REASON } from '@knitpad/shared';
 import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
 import type { SyncAccess } from './sync-access.ts';
@@ -45,6 +45,8 @@ export interface ProviderOptions {
   token: () => Promise<string>;
   /** Called whenever the provider's unsynced-change count changes. */
   onUnsyncedChanges: () => void;
+  /** The server refused the connection, or closed it because its share link was revoked (D50). */
+  onDenied: () => void;
 }
 
 /** Each open doc's awareness (presence), once it is syncing; notifies when docs attach or detach. */
@@ -129,6 +131,7 @@ export function createSyncClient(options: {
       document: doc,
       token: () => access.getToken(workspaceId),
       onUnsyncedChanges: recount,
+      onDenied: () => access.denied?.(workspaceId),
     });
     providers.set(name, provider);
     provider.attach();
@@ -225,5 +228,9 @@ function hocuspocusProvider(
     document: options.document,
     token: options.token,
     onUnsyncedChanges: options.onUnsyncedChanges,
+    onAuthenticationFailed: () => options.onDenied(),
+    onClose: ({ event }) => {
+      if (event.reason === SHARE_REVOKED_REASON) options.onDenied();
+    },
   });
 }

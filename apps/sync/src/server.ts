@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Database } from '@hocuspocus/extension-database';
+import { SHARE_REVOKED_REASON } from '@knitpad/shared';
 import { Server } from '@hocuspocus/server';
 import { createAuthRoutes } from './accounts/auth-routes.ts';
 import { createAuthService, type AuthService } from './accounts/auth-service.ts';
@@ -89,6 +90,23 @@ export function createSyncServer(
     appUrl: config.appUrl,
     secureCookies: new URL(config.publicUrl).protocol === 'https:',
     trustProxy: config.trustProxy,
+    // A revoked link must stop working now, not at the guest's next reconnect: close the document
+    // connections opened through it (members' connections are untouched). The client sees the
+    // reason and stops syncing that workspace; a new connect with the old grant is refused (D50).
+    onShareRevoked: (workspaceId, shareId) => {
+      const prefix = `ws/${workspaceId}/`;
+      let closed = 0;
+      for (const [name, document] of server.hocuspocus.documents) {
+        if (!name.startsWith(prefix)) continue;
+        for (const connection of [...document.connections.keys()]) {
+          const context = connection.context as Partial<ConnectionContext> | undefined;
+          if (context?.shareId !== shareId) continue;
+          connection.close({ code: 4403, reason: SHARE_REVOKED_REASON });
+          closed += 1;
+        }
+      }
+      logger.info({ workspaceId, shareId, closed }, 'share link revoked');
+    },
     ...(deps.now ? { now: deps.now } : {}),
   });
 
@@ -162,6 +180,7 @@ export function createSyncServer(
           config.jwtSecret,
           {
             roleIn: (workspaceId, userId) => accounts.roleIn(workspaceId, userId),
+            shareRole: (shareId, workspaceId) => accounts.shareRole(shareId, workspaceId),
             devGrants: config.devAuth,
           },
         );

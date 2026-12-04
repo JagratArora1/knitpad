@@ -16,7 +16,11 @@ const DOC = `ws/${WORKSPACE}/note/note-0001`;
 const key = new TextEncoder().encode(TEST_JWT_SECRET);
 
 /** Development rules: grant tokens honoured, nobody is a member of anything. */
-const DEV: AccessRules = { roleIn: () => Promise.resolve(null), devGrants: true };
+const DEV: AccessRules = {
+  roleIn: () => Promise.resolve(null),
+  shareRole: () => Promise.resolve(null),
+  devGrants: true,
+};
 
 async function reason(promise: Promise<unknown>): Promise<string> {
   try {
@@ -163,6 +167,7 @@ describe('authorizeConnection', () => {
     };
     const members: AccessRules = {
       roleIn: (workspaceId, userId) => Promise.resolve(roles[`${workspaceId}/${userId}`] ?? null),
+      shareRole: () => Promise.resolve(null),
       devGrants: false,
     };
     const tokenOf = (sub: string) => issueConnectToken({ sub, name: sub }, TEST_JWT_SECRET);
@@ -177,6 +182,7 @@ describe('authorizeConnection', () => {
       workspaceId: WORKSPACE,
       role: 'owner',
       readOnly: false,
+      shareId: null,
     });
     const bo = await authorizeConnection(
       { token: await tokenOf('bo'), documentName: DOC },
@@ -194,6 +200,55 @@ describe('authorizeConnection', () => {
         ),
       ),
     ).toBe('no-access');
+  });
+
+  it('gives a share-link grant the role its link grants now, never its own claim', async () => {
+    const live: Record<string, 'viewer' | 'editor'> = { 'share-view-1': 'viewer' };
+    const shares: AccessRules = {
+      roleIn: () => Promise.resolve(null),
+      shareRole: (shareId, workspaceId) =>
+        Promise.resolve(workspaceId === WORKSPACE ? (live[shareId] ?? null) : null),
+      devGrants: false,
+    };
+    // The token claims editor, but the link grants view: the link decides.
+    const grant = (sid: string, ws = WORKSPACE) =>
+      issueConnectToken({ sub: 'guest-1', ws, role: 'editor', sid }, TEST_JWT_SECRET);
+    const viewer = await authorizeConnection(
+      { token: await grant('share-view-1'), documentName: DOC },
+      TEST_JWT_SECRET,
+      shares,
+    );
+    expect(viewer).toMatchObject({ role: 'viewer', readOnly: true, shareId: 'share-view-1' });
+    // Revoked or expired (no longer live), or another workspace's document: refused.
+    expect(
+      await reason(
+        authorizeConnection(
+          { token: await grant('share-gone-1'), documentName: DOC },
+          TEST_JWT_SECRET,
+          shares,
+        ),
+      ),
+    ).toBe('no-access');
+    expect(
+      await reason(
+        authorizeConnection(
+          { token: await grant('share-view-1'), documentName: 'ws/other-workspace/note/note-0001' },
+          TEST_JWT_SECRET,
+          shares,
+        ),
+      ),
+    ).toBe('no-access');
+  });
+
+  it('refuses a share id without a workspace grant', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const token = await new SignJWT({ sid: 'share-view-1' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject('u')
+      .setIssuedAt(now)
+      .setExpirationTime(now + 60)
+      .sign(key);
+    expect(await reason(verifyConnectToken(token, TEST_JWT_SECRET))).toBe('bad-claims');
   });
 
   it('refuses a token with a workspace but no role, or a role but no workspace', async () => {

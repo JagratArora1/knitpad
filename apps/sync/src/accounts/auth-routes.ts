@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isValidId } from '@knitpad/shared';
+import { createId, isValidId, type SharePermission } from '@knitpad/shared';
 import { jwtVerify, SignJWT } from 'jose';
 import { z } from 'zod';
 import { CONNECT_TOKEN_MAX_AGE_SECONDS, issueConnectToken } from '../auth/connect-token.ts';
@@ -14,8 +14,14 @@ import {
   serializeCookie,
 } from '../http.ts';
 import type { Logger } from '../logger.ts';
-import type { User } from './account-repository.ts';
-import { publicUser, type AuthService, type NewSession } from './auth-service.ts';
+import type { ShareLink, User } from './account-repository.ts';
+import {
+  publicUser,
+  SHARE_EXPIRY_DAYS,
+  type AuthService,
+  type NewSession,
+  type ShareExpiryDays,
+} from './auth-service.ts';
 import { GoogleSignInError, type GoogleClient } from './google.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import {
@@ -45,6 +51,25 @@ const EmailBody = z.object({ email: Email });
 const TokenBody = z.object({ token: LinkToken });
 const ResetBody = z.object({ token: LinkToken, password: Password });
 const PublishBody = z.object({ id: z.string().refine(isValidId) });
+const ShareBody = z.object({
+  permission: z.enum(['view', 'edit']),
+  expiresInDays: z
+    .number()
+    .refine((days): days is ShareExpiryDays =>
+      (SHARE_EXPIRY_DAYS as readonly number[]).includes(days),
+    )
+    .nullable(),
+});
+
+/** What the web app may see of a share link: never its token (that exists only at creation). */
+function publicShareLink(link: ShareLink) {
+  return {
+    id: link.id,
+    permission: link.permission satisfies SharePermission,
+    createdAt: link.createdAt,
+    expiresAt: link.expiresAt,
+  };
+}
 
 const GoogleState = z.object({
   state: z.string(),
@@ -61,6 +86,7 @@ const LIMITS = {
   mailPerAddress: [10, 60 * MINUTE],
   mailPerEmail: [5, 60 * MINUTE],
   linkPerAddress: [30, 15 * MINUTE],
+  shareRedeemPerAddress: [60, 15 * MINUTE],
 } as const;
 
 const GOOGLE_STATE_TTL_SECONDS = 10 * 60;
@@ -87,6 +113,8 @@ export interface AuthRoutesOptions {
   /** True when this server is reached over https: cookies get Secure and the `__Host-` prefix. */
   secureCookies: boolean;
   trustProxy: boolean;
+  /** Called after a share link is revoked, so the server can close the connections it opened. */
+  onShareRevoked?: (workspaceId: string, shareId: string) => void;
   now?: () => number;
 }
 
@@ -96,10 +124,13 @@ interface Context {
   url: URL;
   cors: Record<string, string>;
   address: string;
+  /** Path parameters, from a route with a pattern. */
+  params: string[];
 }
 
 /**
- * The account routes (M4, D48): `/auth/*` and `/workspaces`. JSON in and out, CORS with
+ * The account routes (M4, D48, D50): `/auth/*`, `/workspaces` (publish), `/workspaces/:id/shares`
+ * and `/shares/redeem`. JSON in and out, CORS with
  * credentials for ALLOWED_ORIGINS only, and every POST must come from an allowed Origin (with a
  * JSON content type), so another site can't act with a visitor's session cookie.
  * Returns a handler that answers the request and resolves true, or resolves false if the path
@@ -378,9 +409,115 @@ export function createAuthRoutes(options: AuthRoutesOptions) {
     ],
   ]);
 
+  /** Workspace id and share id from a path; anything else there is a 404. */
+  function ids(params: string[]): string[] {
+    if (!params.every(isValidId)) throw new HttpError(404, 'not_found');
+    return params;
+  }
+
+  /** Routes with path parameters (D50). */
+  const patternRoutes: {
+    method: string;
+    pattern: RegExp;
+    handler: (context: Context) => Promise<void>;
+  }[] = [
+    {
+      method: 'GET',
+      pattern: /^\/workspaces\/([^/]+)\/shares$/,
+      handler: async ({ request, response, cors, params }) => {
+        const [workspaceId = ''] = ids(params);
+        const user = await requireUser(request);
+        const links = await service.listShareLinks(user.id, workspaceId);
+        if (links === null) throw new HttpError(403, 'forbidden');
+        sendJson(response, 200, { links: links.map(publicShareLink) }, cors);
+      },
+    },
+    {
+      method: 'POST',
+      pattern: /^\/workspaces\/([^/]+)\/shares$/,
+      handler: async ({ request, response, cors, params }) => {
+        const [workspaceId = ''] = ids(params);
+        const user = await requireUser(request);
+        const input = await body(request, ShareBody);
+        const created = await service.createShareLink(user.id, workspaceId, input);
+        if (created === null) throw new HttpError(403, 'forbidden');
+        const url = new URL(`/s/${created.token}`, appUrl).toString();
+        sendJson(response, 201, { link: publicShareLink(created.link), url }, cors);
+      },
+    },
+    {
+      method: 'POST',
+      pattern: /^\/workspaces\/([^/]+)\/shares\/([^/]+)\/revoke$/,
+      handler: async ({ request, response, cors, params }) => {
+        const [workspaceId = '', shareId = ''] = ids(params);
+        const user = await requireUser(request);
+        const result = await service.revokeShareLink(user.id, workspaceId, shareId);
+        if (result === 'forbidden') throw new HttpError(403, 'forbidden');
+        if (result === 'not-found') throw new HttpError(404, 'not_found');
+        options.onShareRevoked?.(workspaceId, shareId);
+        response.writeHead(204, { ...cors, 'cache-control': 'no-store' });
+        response.end();
+      },
+    },
+  ];
+
+  /** Opening a share link: a 15-minute grant token for its workspace, with the link's id (D50). */
+  routes.set('POST /shares/redeem', async ({ request, response, cors, address }) => {
+    const { token } = await body(request, TokenBody);
+    limit(`share:ip:${address}`, LIMITS.shareRedeemPerAddress);
+    const redeemed = await service.redeemShareLink(token);
+    if (redeemed === null) throw new HttpError(400, 'invalid_link');
+    // Signed in: the token names the person; otherwise a guest of this link.
+    const user = await currentUser(request);
+    const issuedAt = now();
+    const connectToken = await issueConnectToken(
+      {
+        sub: user?.id ?? `guest-${createId()}`,
+        ...(user === null ? {} : { name: user.displayName.slice(0, 80) }),
+        ws: redeemed.link.workspaceId,
+        role: redeemed.role,
+        sid: redeemed.link.id,
+      },
+      options.jwtSecret,
+      { now: new Date(issuedAt) },
+    );
+    sendJson(
+      response,
+      200,
+      {
+        token: connectToken,
+        expiresAt: issuedAt + CONNECT_TOKEN_MAX_AGE_SECONDS * 1000,
+        workspaceId: redeemed.link.workspaceId,
+        role: redeemed.role,
+      },
+      cors,
+    );
+  });
+
+  /** The handler for a request, with its path parameters; null if no route has the path. */
+  function route(
+    method: string,
+    path: string,
+  ): { handler?: (context: Context) => Promise<void>; params: string[] } | null {
+    const exact = routes.get(`${method} ${path}`);
+    if (exact !== undefined) return { handler: exact, params: [] };
+    let known = [...routes.keys()].some((key) => key.endsWith(` ${path}`));
+    for (const candidate of patternRoutes) {
+      const match = candidate.pattern.exec(path);
+      if (match === null) continue;
+      known = true;
+      if (candidate.method === method)
+        return { handler: candidate.handler, params: match.slice(1) };
+    }
+    return known ? { params: [] } : null;
+  }
+
   return async (request: IncomingMessage, response: ServerResponse): Promise<boolean> => {
     const url = new URL(request.url ?? '/', 'http://localhost');
-    if (!url.pathname.startsWith('/auth/') && url.pathname !== '/workspaces') return false;
+    const path = url.pathname;
+    if (!path.startsWith('/auth/') && !path.startsWith('/shares/') && path !== '/workspaces') {
+      if (!path.startsWith('/workspaces/')) return false;
+    }
     const method = request.method ?? 'GET';
     const origin = request.headers.origin;
     const cors = corsHeaders(origin, allowedOrigins, {
@@ -392,12 +529,14 @@ export function createAuthRoutes(options: AuthRoutesOptions) {
       response.end();
       return true;
     }
-    const handler = routes.get(`${method} ${url.pathname}`);
+    const found = route(method, path);
     try {
-      if (handler === undefined) {
-        const known = [...routes.keys()].some((key) => key.endsWith(` ${url.pathname}`));
-        throw known ? new HttpError(405, 'method_not_allowed') : new HttpError(404, 'not_found');
+      if (found?.handler === undefined) {
+        throw found === null
+          ? new HttpError(404, 'not_found')
+          : new HttpError(405, 'method_not_allowed');
       }
+      const handler = found.handler;
       // Browsers send Origin with every POST; requiring an allowed one stops cross-site forms
       // and scripts from using a visitor's cookie (SameSite=Lax already blocks most of them).
       if (method === 'POST' && (origin === undefined || !allowedOrigins.includes(origin))) {
@@ -409,6 +548,7 @@ export function createAuthRoutes(options: AuthRoutesOptions) {
         url,
         cors,
         address: clientAddress(request, options.trustProxy),
+        params: found.params,
       });
     } catch (error) {
       if (error instanceof HttpError) {

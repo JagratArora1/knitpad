@@ -46,7 +46,8 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe('board', () => {
+// Many keystrokes through user-event: well past 5 s when the whole suite runs in parallel.
+describe('board', { timeout: 15_000 }, () => {
   it('is created from the sidebar, starts empty, and lists itself by its title', async () => {
     const user = userEvent.setup();
     const { router } = renderApp(`/w/${WORKSPACE}`);

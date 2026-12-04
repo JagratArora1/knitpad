@@ -6,7 +6,9 @@ import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
 import { useDocAwareness } from '../../lib/sync/presence.ts';
 import { noteDocName, workspaceDocName } from '../workspace/default-workspace.ts';
+import { ReadOnlyNotice } from '../share/read-only-notice.tsx';
 import { useWorkspaceEntries } from '../workspace/use-workspace-entries.ts';
+import { useWorkspaceRole } from '../workspace/use-workspace-role.ts';
 import { NoteEditor } from './note-editor.tsx';
 
 /** The note route: finds the note in the workspace index, then opens its doc. */
@@ -48,10 +50,12 @@ function OpenNote({
   const awareness = useDocAwareness(sync, noteName);
   const ready = note.status === 'ready' ? note.doc : null;
   const { title, createdAt } = entry;
+  const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
 
   useEffect(() => {
-    if (ready !== null) ensureNoteMeta(ready, { title, createdAt }, LOCAL_ORIGIN);
-  }, [ready, title, createdAt]);
+    // A viewer's writes would never sync (the server drops them), so a viewer writes nothing.
+    if (ready !== null && !readOnly) ensureNoteMeta(ready, { title, createdAt }, LOCAL_ORIGIN);
+  }, [ready, title, createdAt, readOnly]);
 
   return (
     <article aria-labelledby="note-title" className="space-y-4">
@@ -59,6 +63,11 @@ function OpenNote({
       <h1 id="note-title" className="sr-only">
         {title === '' ? 'Untitled' : title}
       </h1>
+      {readOnly && (
+        <div className="mx-auto max-w-3xl">
+          <ReadOnlyNotice what="note" />
+        </div>
+      )}
       {note.status === 'error' && (
         <p role="alert" className="mx-auto max-w-3xl text-sm text-danger">
           This note couldn&apos;t be opened on this device.
@@ -73,6 +82,7 @@ function OpenNote({
           workspace={workspace}
           noteId={entry.id}
           awareness={awareness}
+          readOnly={readOnly}
         />
       )}
     </article>

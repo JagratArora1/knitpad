@@ -4,7 +4,9 @@ import { useEffect } from 'react';
 import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
 import { boardDocName, workspaceDocName } from '../workspace/default-workspace.ts';
+import { ReadOnlyNotice } from '../share/read-only-notice.tsx';
 import { useWorkspaceEntries } from '../workspace/use-workspace-entries.ts';
+import { useWorkspaceRole } from '../workspace/use-workspace-role.ts';
 import { Board } from './board.tsx';
 
 /** The board route: finds the board in the workspace index, then opens its doc. */
@@ -18,12 +20,13 @@ export function BoardPage() {
   const board = useYDoc(boardDocName(workspaceId, docId));
   const boardDoc = board.status === 'ready' ? board.doc : null;
   const createdAt = entry?.createdAt;
+  const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
 
   useEffect(() => {
-    if (boardDoc !== null && createdAt !== undefined) {
+    if (boardDoc !== null && createdAt !== undefined && !readOnly) {
       ensureBoardMeta(boardDoc, { createdAt }, LOCAL_ORIGIN);
     }
-  }, [boardDoc, createdAt]);
+  }, [boardDoc, createdAt, readOnly]);
 
   if (ready === null) return <Status text="Opening…" />;
   if (entry === undefined) {
@@ -46,16 +49,22 @@ export function BoardPage() {
         aria-label="Board title"
         placeholder="Untitled board"
         value={entry.title}
+        readOnly={readOnly}
         maxLength={200}
         onChange={(event) => renameDocEntry(ready, docId, event.target.value, LOCAL_ORIGIN)}
         className="w-full rounded-xl bg-transparent px-1 py-1 font-display text-4xl font-semibold tracking-tight text-ink placeholder:text-muted/60 sm:text-5xl"
       />
+      {readOnly && <ReadOnlyNotice what="board" />}
       {board.status === 'error' && (
         <p role="alert" className="text-sm text-danger">
           This board couldn&apos;t be opened on this device.
         </p>
       )}
-      {boardDoc === null ? <Status text="Opening the board…" /> : <Board board={boardDoc} />}
+      {boardDoc === null ? (
+        <Status text="Opening the board…" />
+      ) : (
+        <Board board={boardDoc} readOnly={readOnly} />
+      )}
     </article>
   );
 }

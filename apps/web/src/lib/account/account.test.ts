@@ -37,6 +37,26 @@ function fakeApi(initial: SessionInfo = session()) {
     connectToken: vi.fn(() => Promise.resolve({ token: 'jwt-1', expiresAt: 1_000_000 })),
     publishWorkspace: vi.fn((id: string) => Promise.resolve({ id, role: 'owner' as const })),
     googleStartUrl: (next: string) => `http://sync.test/auth/google/start?next=${next}`,
+    createShareLink: vi.fn((_workspaceId: string, input: { permission: 'view' | 'edit' }) =>
+      Promise.resolve({
+        link: { id: 'share-0001', permission: input.permission, createdAt: 1, expiresAt: null },
+        url: 'http://app.test/s/token',
+      }),
+    ),
+    listShareLinks: vi.fn((_workspaceId: string) =>
+      Promise.resolve<
+        { id: string; permission: 'view' | 'edit'; createdAt: number; expiresAt: number | null }[]
+      >([]),
+    ),
+    revokeShareLink: vi.fn((_workspaceId: string, _shareId: string) => Promise.resolve()),
+    redeemShareLink: vi.fn((_token: string) =>
+      Promise.resolve({
+        token: 't',
+        expiresAt: 1,
+        workspaceId: 'workspace-01',
+        role: 'viewer' as const,
+      }),
+    ),
   } satisfies AccountApi;
   return { api, answer: (next: SessionInfo | Error) => (current = next) };
 }

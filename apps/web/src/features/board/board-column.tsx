@@ -12,6 +12,7 @@ function displayTitle(title: string): string {
 export function BoardColumn({
   column,
   movingId,
+  readOnly,
   instructionsId,
   onMoveKey,
   onHandleBlur,
@@ -24,6 +25,8 @@ export function BoardColumn({
   column: ColumnView;
   /** The card being moved with the keyboard, if any. */
   movingId: string | null;
+  /** Viewers (D50): the column and its cards can't be changed. */
+  readOnly: boolean;
   instructionsId: string;
   onMoveKey: (event: KeyboardEvent<HTMLButtonElement>, card: CardView) => void;
   onHandleBlur: (card: CardView, next: EventTarget | null) => void;
@@ -48,14 +51,14 @@ export function BoardColumn({
     if (node === null) return undefined;
     return dropTargetForElements({
       element: node,
-      canDrop: ({ source }) => isCardDragData(source.data),
+      canDrop: ({ source }) => !readOnly && isCardDragData(source.data),
       getData: (): ColumnTargetData => ({ type: 'column-target', columnId: column.id }),
       // Highlighted only when the pointer is over the column itself, not over one of its cards.
       onDrag: ({ location }) => setOver(location.current.dropTargets[0]?.element === node),
       onDragLeave: () => setOver(false),
       onDrop: () => setOver(false),
     });
-  }, [column.id]);
+  }, [column.id, readOnly]);
 
   useEffect(() => {
     if (renaming) titleInput.current?.select();
@@ -101,24 +104,26 @@ export function BoardColumn({
             <h2 id={headingId} className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">
               {title}
             </h2>
-            <button
-              type="button"
-              aria-label={`Rename column ${title}`}
-              onClick={() => {
-                setDraft(column.title);
-                setRenaming(true);
-              }}
-              className="kp-press grid size-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
-            >
-              <svg
-                viewBox="0 0 16 16"
-                aria-hidden="true"
-                className="size-3.5 fill-none stroke-current"
-                strokeWidth="1.6"
+            {!readOnly && (
+              <button
+                type="button"
+                aria-label={`Rename column ${title}`}
+                onClick={() => {
+                  setDraft(column.title);
+                  setRenaming(true);
+                }}
+                className="kp-press grid size-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
               >
-                <path d="M10.5 2.5l3 3L6 13H3v-3z" strokeLinejoin="round" />
-              </svg>
-            </button>
+                <svg
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                  className="size-3.5 fill-none stroke-current"
+                  strokeWidth="1.6"
+                >
+                  <path d="M10.5 2.5l3 3L6 13H3v-3z" strokeLinejoin="round" />
+                </svg>
+              </button>
+            )}
           </>
         )}
         <span className="rounded-full bg-raised px-2 py-0.5 text-xs tabular-nums text-muted">
@@ -140,6 +145,7 @@ export function BoardColumn({
             card={card}
             columnId={column.id}
             lifted={card.id === movingId}
+            readOnly={readOnly}
             instructionsId={instructionsId}
             onMoveKey={onMoveKey}
             onHandleBlur={onHandleBlur}
@@ -149,51 +155,55 @@ export function BoardColumn({
         ))}
       </ol>
 
-      <form className="mt-3 flex gap-2" onSubmit={addCard}>
-        <input
-          aria-label={`New card in ${title}`}
-          placeholder="Add a card"
-          value={newCard}
-          maxLength={500}
-          onChange={(event) => setNewCard(event.target.value)}
-          className="min-w-0 flex-1 rounded-xl border border-line bg-raised px-3 py-2 text-sm placeholder:text-muted/70"
-        />
-        <button
-          type="submit"
-          className="kp-press rounded-xl bg-ink px-3 py-2 text-sm font-medium text-canvas shadow-soft"
-        >
-          Add
-        </button>
-      </form>
+      {!readOnly && (
+        <>
+          <form className="mt-3 flex gap-2" onSubmit={addCard}>
+            <input
+              aria-label={`New card in ${title}`}
+              placeholder="Add a card"
+              value={newCard}
+              maxLength={500}
+              onChange={(event) => setNewCard(event.target.value)}
+              className="min-w-0 flex-1 rounded-xl border border-line bg-raised px-3 py-2 text-sm placeholder:text-muted/70"
+            />
+            <button
+              type="submit"
+              className="kp-press rounded-xl bg-ink px-3 py-2 text-sm font-medium text-canvas shadow-soft"
+            >
+              Add
+            </button>
+          </form>
 
-      <div className="mt-2 flex justify-end gap-2 text-xs">
-        {confirmingDelete ? (
-          <>
-            <button
-              type="button"
-              onClick={onDelete}
-              className="kp-press rounded-lg bg-danger px-2.5 py-1 font-medium text-white"
-            >
-              Delete {title} and its cards
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(false)}
-              className="rounded-lg px-2.5 py-1 text-muted hover:text-ink"
-            >
-              Keep it
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            className="rounded-lg px-2.5 py-1 text-muted hover:bg-raised hover:text-danger"
-          >
-            Delete column
-          </button>
-        )}
-      </div>
+          <div className="mt-2 flex justify-end gap-2 text-xs">
+            {confirmingDelete ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  className="kp-press rounded-lg bg-danger px-2.5 py-1 font-medium text-white"
+                >
+                  Delete {title} and its cards
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingDelete(false)}
+                  className="rounded-lg px-2.5 py-1 text-muted hover:text-ink"
+                >
+                  Keep it
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                className="rounded-lg px-2.5 py-1 text-muted hover:bg-raised hover:text-danger"
+              >
+                Delete column
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
 }

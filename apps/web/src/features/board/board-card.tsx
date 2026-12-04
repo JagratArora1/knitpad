@@ -23,6 +23,7 @@ export function BoardCard({
   card,
   columnId,
   lifted,
+  readOnly,
   instructionsId,
   onMoveKey,
   onHandleBlur,
@@ -33,6 +34,8 @@ export function BoardCard({
   columnId: string;
   /** True while this card is being moved with the keyboard. */
   lifted: boolean;
+  /** Viewers (D50): no moving, editing or deleting. */
+  readOnly: boolean;
   instructionsId: string;
   onMoveKey: (event: KeyboardEvent<HTMLButtonElement>, card: CardView) => void;
   /** Focus left the grip; `next` is where it went (null when the grip was removed). */
@@ -54,14 +57,14 @@ export function BoardCard({
     return combine(
       draggable({
         element: node,
-        canDrag: () => !editing,
+        canDrag: () => !editing && !readOnly,
         getInitialData: (): CardDragData => ({ type: 'card', cardId: card.id }),
         onDragStart: () => setDragging(true),
         onDrop: () => setDragging(false),
       }),
       dropTargetForElements({
         element: node,
-        canDrop: ({ source }) => isCardDragData(source.data),
+        canDrop: ({ source }) => !readOnly && isCardDragData(source.data),
         getData: ({ input, element: target }) =>
           attachClosestEdge(
             { type: 'card-target', cardId: card.id, columnId } satisfies CardTargetData,
@@ -73,7 +76,7 @@ export function BoardCard({
         onDrop: () => setEdge(null),
       }),
     );
-  }, [card.id, columnId, editing]);
+  }, [card.id, columnId, editing, readOnly]);
 
   // The person just chose to edit the title: put the cursor there.
   useEffect(() => {
@@ -104,23 +107,25 @@ export function BoardCard({
         />
       )}
       <div className="flex items-start gap-1.5">
-        <button
-          type="button"
-          data-card-handle={card.id}
-          aria-label={`Move ${title}`}
-          aria-describedby={instructionsId}
-          aria-pressed={lifted}
-          onKeyDown={(event) => onMoveKey(event, card)}
-          onBlur={(event) => onHandleBlur(card, event.relatedTarget)}
-          className="kp-press -ml-1 mt-0.5 grid size-7 shrink-0 cursor-grab place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink aria-pressed:bg-accent-soft aria-pressed:text-ink"
-        >
-          <svg viewBox="0 0 12 16" aria-hidden="true" className="h-4 w-3 fill-current">
-            {[3, 8, 13].flatMap((y) => [
-              <circle key={`l${String(y)}`} cx="3" cy={y} r="1.3" />,
-              <circle key={`r${String(y)}`} cx="9" cy={y} r="1.3" />,
-            ])}
-          </svg>
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            data-card-handle={card.id}
+            aria-label={`Move ${title}`}
+            aria-describedby={instructionsId}
+            aria-pressed={lifted}
+            onKeyDown={(event) => onMoveKey(event, card)}
+            onBlur={(event) => onHandleBlur(card, event.relatedTarget)}
+            className="kp-press -ml-1 mt-0.5 grid size-7 shrink-0 cursor-grab place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink aria-pressed:bg-accent-soft aria-pressed:text-ink"
+          >
+            <svg viewBox="0 0 12 16" aria-hidden="true" className="h-4 w-3 fill-current">
+              {[3, 8, 13].flatMap((y) => [
+                <circle key={`l${String(y)}`} cx="3" cy={y} r="1.3" />,
+                <circle key={`r${String(y)}`} cx="9" cy={y} r="1.3" />,
+              ])}
+            </svg>
+          </button>
+        )}
         {editing ? (
           <input
             ref={input}
@@ -147,7 +152,7 @@ export function BoardCard({
             {title}
           </p>
         )}
-        {!editing && (
+        {!editing && !readOnly && (
           <div className="flex shrink-0 opacity-100 transition-opacity duration-150 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
             <button
               type="button"

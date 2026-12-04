@@ -1,5 +1,5 @@
-import { isRole, type Role } from '@knitpad/shared';
-import { toNumber, type SqlExecutor } from '../db/sql.ts';
+import { isRole, type Role, type SharePermission } from '@knitpad/shared';
+import { toNumber, toNumberOrNull, type SqlExecutor } from '../db/sql.ts';
 
 /**
  * A user as the server stores it. Every user has proven their address: a password sign-up becomes
@@ -27,6 +27,52 @@ export interface PendingSignUp {
 export interface Membership {
   workspaceId: string;
   role: Role;
+}
+
+/** A share link as stored: only the token's hash, never the token (D50). */
+export interface ShareLink {
+  id: string;
+  workspaceId: string;
+  permission: SharePermission;
+  createdBy: string;
+  createdAt: number;
+  /** When it stops working; null for never. */
+  expiresAt: number | null;
+  /** When it was revoked; null while it works. */
+  revokedAt: number | null;
+}
+
+interface ShareLinkRow {
+  id: string;
+  workspace_id: string;
+  permission: string;
+  created_by: string;
+  created_at: unknown;
+  expires_at: unknown;
+  revoked_at: unknown;
+}
+
+const SHARE_COLUMNS =
+  'id, workspace_id, permission, created_by, created_at, expires_at, revoked_at';
+
+function toShareLink(row: ShareLinkRow): ShareLink {
+  if (row.permission !== 'view' && row.permission !== 'edit') {
+    throw new Error('unknown permission in share_links');
+  }
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    permission: row.permission,
+    createdBy: row.created_by,
+    createdAt: toNumber(row.created_at),
+    expiresAt: toNumberOrNull(row.expires_at),
+    revokedAt: toNumberOrNull(row.revoked_at),
+  };
+}
+
+/** Whether a link works at `now`: not revoked, not expired. */
+export function isLive(link: ShareLink, now: number): boolean {
+  return link.revokedAt === null && (link.expiresAt === null || link.expiresAt > now);
 }
 
 interface UserRow {
@@ -251,6 +297,62 @@ export function accountRepository(sql: SqlExecutor) {
         [userId],
       );
       return rows.map((row) => ({ workspaceId: row.workspace_id, role: toRole(row.role) }));
+    },
+
+    async createShareLink(link: ShareLink & { tokenHash: string }): Promise<void> {
+      await sql.run(
+        `INSERT INTO share_links
+           (id, workspace_id, token_hash, permission, created_by, created_at, expires_at, revoked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          link.id,
+          link.workspaceId,
+          link.tokenHash,
+          link.permission,
+          link.createdBy,
+          link.createdAt,
+          link.expiresAt,
+          link.revokedAt,
+        ],
+      );
+    },
+
+    async shareLinkByHash(tokenHash: string): Promise<ShareLink | null> {
+      const rows = await sql.all<ShareLinkRow>(
+        `SELECT ${SHARE_COLUMNS} FROM share_links WHERE token_hash = ?`,
+        [tokenHash],
+      );
+      const row = rows[0];
+      return row === undefined ? null : toShareLink(row);
+    },
+
+    async shareLinkById(id: string): Promise<ShareLink | null> {
+      const rows = await sql.all<ShareLinkRow>(
+        `SELECT ${SHARE_COLUMNS} FROM share_links WHERE id = ?`,
+        [id],
+      );
+      const row = rows[0];
+      return row === undefined ? null : toShareLink(row);
+    },
+
+    /** A workspace's links that still work at `now`, oldest first. */
+    async liveShareLinks(workspaceId: string, now: number): Promise<ShareLink[]> {
+      const rows = await sql.all<ShareLinkRow>(
+        `SELECT ${SHARE_COLUMNS} FROM share_links
+         WHERE workspace_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
+         ORDER BY created_at, id`,
+        [workspaceId, now],
+      );
+      return rows.map(toShareLink);
+    },
+
+    /** Revokes a workspace's link. False if there is no such live link in that workspace. */
+    async revokeShareLink(workspaceId: string, id: string, now: number): Promise<boolean> {
+      const { changes } = await sql.run(
+        'UPDATE share_links SET revoked_at = ? WHERE id = ? AND workspace_id = ? AND revoked_at IS NULL',
+        [now, id, workspaceId],
+      );
+      return changes === 1;
     },
 
     /** Deletes expired sessions and links. Returns how many rows went. */

@@ -44,3 +44,9 @@ export function isReadOnly(role: Role): boolean {
 export function roleForShareLink(permission: SharePermission): Role {
   return permission === 'edit' ? 'editor' : 'viewer';
 }
+
+/**
+ * The reason the sync server gives when it closes a document connection because the share link it
+ * came through was revoked (D50). The client then stops syncing that workspace.
+ */
+export const SHARE_REVOKED_REASON = 'share link revoked';

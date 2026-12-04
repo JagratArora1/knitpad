@@ -5,6 +5,7 @@ import {
   type AccountApi,
   type AccountUser,
   type SessionInfo,
+  type ShareLinkInfo,
 } from './account-api.ts';
 
 /** What the app knows about the account on this device (M4). */
@@ -35,6 +36,13 @@ export interface AccountStore {
   /** "Publish this local workspace": the server records it with this account as owner. */
   readonly publishWorkspace: (workspaceId: string) => Promise<void>;
   readonly googleStartUrl: (next: string) => string;
+  /** Share links of a workspace this account may share (D50). */
+  readonly createShareLink: (
+    workspaceId: string,
+    input: { permission: 'view' | 'edit'; expiresInDays: 1 | 7 | 30 | null },
+  ) => Promise<{ link: ShareLinkInfo; url: string }>;
+  readonly listShareLinks: (workspaceId: string) => Promise<ShareLinkInfo[]>;
+  readonly revokeShareLink: (workspaceId: string, shareId: string) => Promise<void>;
   /** A connect token for the sync socket, reused until a minute before it expires. */
   readonly connectToken: () => Promise<string>;
   readonly destroy: () => void;
@@ -171,6 +179,9 @@ export function createAccountStore(options: {
       set({ ...state, workspaces });
     },
     googleStartUrl: (next) => api.googleStartUrl(next),
+    createShareLink: (workspaceId, input) => api.createShareLink(workspaceId, input),
+    listShareLinks: (workspaceId) => api.listShareLinks(workspaceId),
+    revokeShareLink: (workspaceId, shareId) => api.revokeShareLink(workspaceId, shareId),
     connectToken: async () => {
       const user = state.user;
       if (user === null) throw new AccountApiError(401, 'signed_out');

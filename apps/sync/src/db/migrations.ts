@@ -75,12 +75,35 @@ function accountsTables(types: { int: string; strict: string }): string {
   `;
 }
 
+function shareLinksTable(types: { int: string; strict: string }): string {
+  const { int, strict } = types;
+  return `
+    CREATE TABLE share_links (
+      id TEXT PRIMARY KEY,
+      workspace_id TEXT NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      permission TEXT NOT NULL CHECK (permission IN ('view', 'edit')),
+      created_by TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      created_at ${int} NOT NULL,
+      expires_at ${int},
+      revoked_at ${int}
+    )${strict};
+    CREATE INDEX share_links_workspace ON share_links (workspace_id);
+  `;
+}
+
 export const MIGRATIONS: readonly Migration[] = [
   {
     id: 1,
     name: 'users, sign-in, sessions, pending sign-ups, password resets, workspaces (M4)',
     sqlite: accountsTables({ int: 'INTEGER', strict: ' STRICT' }),
     postgres: accountsTables({ int: 'BIGINT', strict: '' }),
+  },
+  {
+    id: 2,
+    name: 'share links (M4)',
+    sqlite: shareLinksTable({ int: 'INTEGER', strict: ' STRICT' }),
+    postgres: shareLinksTable({ int: 'BIGINT', strict: '' }),
   },
 ];
 

@@ -368,6 +368,15 @@ describe('sync client', () => {
     client.destroy();
   });
 
+  it('tells access when the server refuses a doc or closes it for a revoked link (D50)', () => {
+    const denied = vi.fn();
+    const { client, made } = clientWithFakes({ ...SYNC_ALL, denied });
+    client.attach('ws/workspace-07/note/note-0001', new Y.Doc());
+    made[0]?.options.onDenied();
+    expect(denied).toHaveBeenCalledWith('workspace-07');
+    client.destroy();
+  });
+
   it('reconnects at once when the browser comes back online, until destroyed (D45)', () => {
     // No real connection: the shared socket's connect() is replaced, constructor call included.
     const connect = vi

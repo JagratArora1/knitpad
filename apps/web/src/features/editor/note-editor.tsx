@@ -15,27 +15,32 @@ export function NoteEditor({
   workspace,
   noteId,
   awareness = null,
+  readOnly = false,
 }: {
   note: Y.Doc;
   workspace: Y.Doc;
   noteId: string;
   /** The note's presence channel while it syncs (M2); null when local-only. */
   awareness?: Awareness | null;
+  /** True for viewers (M4, D50): the text can be read and selected, not changed. */
+  readOnly?: boolean;
 }) {
   const editor = useEditor(
     {
       extensions: noteExtensions(note, awareness),
+      editable: !readOnly,
       editorProps: {
         attributes: {
           id: 'note-content',
           'aria-label': 'Note content',
           'aria-multiline': 'true',
+          'aria-readonly': readOnly ? 'true' : 'false',
           role: 'textbox',
           class: 'note-content min-h-[50vh] px-1 py-2',
         },
       },
     },
-    [note, awareness],
+    [note, awareness, readOnly],
   );
 
   return (
@@ -45,6 +50,7 @@ export function NoteEditor({
         note={note}
         workspace={workspace}
         noteId={noteId}
+        readOnly={readOnly}
         onEnter={() => {
           // Synchronous on purpose: TipTap's focus() waits for an animation frame, and browsers
           // hold frames during a view transition, so typing right after Enter could land in the
@@ -53,7 +59,7 @@ export function NoteEditor({
           editor.view.focus();
         }}
       />
-      <FormattingToolbar editor={editor} />
+      {!readOnly && <FormattingToolbar editor={editor} />}
       <EditorContent editor={editor} />
     </div>
   );

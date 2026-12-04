@@ -96,7 +96,7 @@ CREATE TABLE workspaces (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES 
 CREATE TABLE memberships (workspace_id TEXT NOT NULL REFERENCES workspaces, user_id TEXT NOT NULL REFERENCES users,
                           role TEXT NOT NULL CHECK (role IN ('owner','editor','viewer')), created_at INTEGER NOT NULL,
                           PRIMARY KEY (workspace_id, user_id));
--- M4, sharing (proposal)
+-- M4, migration 2 (D50)
 CREATE TABLE share_links (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id),
                           token_hash TEXT NOT NULL UNIQUE, permission TEXT NOT NULL CHECK (permission IN ('view','edit')),
                           created_by TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER, revoked_at INTEGER);
@@ -131,15 +131,19 @@ provider: the CRDT merge uploads the local history.
 - **Auth (M2, M4):** the provider sends a token (an async getter) on connect; `onAuthenticate` verifies it
   (HS256, `exp` at most 15 minutes after `iat`). An **account token** (`POST /auth/token`) carries `sub` and
   `name`; the role comes from `memberships` on every connect. A **grant token** names its own `ws` and
-  `role`: from `/dev/token` (honoured only with DEV_AUTH) and, later in M4, share links (D32, D48).
+  `role`. From a share link it also carries the link's id (`sid`), and the role is the one the link
+  grants now, read on every connect (D50). From `/dev/token` it has no `sid` and is honoured only
+  with DEV_AUTH (D32, D48).
 - **HTTP (M0, M4):** `GET /health` returns `200 {"status":"ok","service":"knitpad-sync","uptimeSeconds":n}`,
   `Cache-Control: no-store`. The account routes (D48), JSON in and out, CORS with credentials for
   ALLOWED_ORIGINS, every POST from an allowed `Origin` with a JSON body: `GET /auth/session`;
   `POST /auth/sign-up`, `/auth/verify-email`, `/auth/sign-in`, `/auth/sign-out`,
   `/auth/password-reset/request`, `/auth/password-reset/confirm`, `/auth/token`; `GET /auth/google/start`
-  and `/auth/google/callback` (browser navigations); `POST /workspaces` (publish). Development only:
+  and `/auth/google/callback` (browser navigations); `POST /workspaces` (publish);
+  `POST`/`GET /workspaces/:id/shares`, `POST /workspaces/:id/shares/:shareId/revoke` and
+  `POST /shares/redeem` (share links, D50). Development only:
   `POST /dev/token` (DEV_AUTH) and `GET /dev/outbox` (MAIL_TRANSPORT=outbox). Every other path returns
-  `404 {"error":"not_found"}`. Share-link routes come later in M4.
+  `404 {"error":"not_found"}`.
 
 ## Key flows
 
@@ -263,19 +267,22 @@ sequenceDiagram
   B->>S: opens the workspace: token, role from memberships, sync step 1/2
 ```
 
-### Share link (M4)
+### Share link (M4, D50)
 
 ```mermaid
 sequenceDiagram
-  participant O as Owner
+  participant O as Owner (member who may share)
   participant S as Sync server
   participant G as Guest
-  O->>S: POST /shares {workspaceId, permission}
-  S-->>O: URL with 32-byte random token (only its SHA-256 is stored)
-  G->>S: open /s/<token>
+  O->>S: POST /workspaces/:id/shares {permission, expiresInDays}
+  S-->>O: APP_URL/s/<token>: 32 random bytes, only the SHA-256 stored
+  G->>S: the web app at /s/<token> posts it to /shares/redeem
   S->>S: hash, look up, check expiry and revocation
-  S-->>G: short-lived JWT {sub, ws, role: viewer|editor}
-  G->>S: WebSocket connect with that JWT (read-only if viewer)
+  S-->>G: 15-minute grant token {sub, ws, role: viewer|editor, sid}
+  G->>S: WebSocket auth with it: the link's current role is read again (read-only if viewer)
+  O->>S: POST /workspaces/:id/shares/:sid/revoke
+  S-->>G: closes the guest's document connections ("share link revoked")
+  G->>S: redeem again: refused, so the guest's device forgets the grant
 ```
 
 ### Restore a version (M5)
@@ -313,7 +320,9 @@ internet client, a user with a view link, a malicious collaborator with edit rig
   `Origin` and a JSON body (no cross-site forms), and sign-in and email sending are rate-limited.
 - **Authorization (M2/M4):** checked server-side per document on connect, from the doc name's workspace id and
   the membership table. Viewer connections are read-only at the protocol level. Client-side checks are UX only.
-- **Share links (M4):** 256-bit random tokens, stored hashed, expiring and revocable; a link never grants owner.
+- **Share links (M4, D50):** 256-bit random tokens, stored hashed, expiring and revocable; a link never
+  grants owner. The link's state is read on every connect, and revoking closes the connections it
+  opened at once. What a guest already saw stays on their device.
 - **Input validation:** doc names parsed with an allow-list pattern (no path traversal into storage keys);
   env parsed with zod at startup; WebSocket payload size capped.
 - **Origin and transport:** `ALLOWED_ORIGINS` checked on upgrade (M2); WSS and HTTPS only in production (M8).
@@ -325,7 +334,8 @@ internet client, a user with a view link, a malicious collaborator with edit rig
   including huge updates. Mitigations: payload caps, per-connection rate limit (M7), version history to recover (M5).
   CRDTs do not stop a vandal; history does.
 - **Local data:** IndexedDB is not encrypted at rest. A stolen unlocked device exposes local docs. Documented,
-  not solved; "sign out and clear local data" is an M4 task.
+  not solved. "Sign out and clear this device" (M4, D50) ends the session on the server, then deletes
+  every doc database and the app's localStorage keys.
 - **Search privacy (M6):** embeddings are computed in the browser; no note text is sent anywhere for search.
   An e2e test intercepts all requests during indexing and search and fails if any body contains note text.
 - **Supply chain:** exact versions, lockfile, 14-day release age rule, `npm audit` reviewed each milestone.

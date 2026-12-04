@@ -40,7 +40,7 @@ function cardTitle(view: ReturnType<typeof useBoardView>, cardId: string): strin
  * (shown in place, nothing written yet), Space or Enter drops it, Escape cancels. Each step is
  * announced in a live region. Both paths end in one `moveCard` write (D9).
  */
-export function Board({ board }: { board: Y.Doc }) {
+export function Board({ board, readOnly = false }: { board: Y.Doc; readOnly?: boolean }) {
   const view = useBoardView(board);
   const [move, setMove] = useState<KeyboardMove | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -74,7 +74,7 @@ export function Board({ board }: { board: Y.Doc }) {
   useEffect(
     () =>
       monitorForElements({
-        canMonitor: ({ source }) => isCardDragData(source.data),
+        canMonitor: ({ source }) => !readOnly && isCardDragData(source.data),
         onDrop: ({ source, location }) => {
           if (!isCardDragData(source.data)) return;
           const target = location.current.dropTargets[0];
@@ -95,7 +95,7 @@ export function Board({ board }: { board: Y.Doc }) {
           setAnnouncement(ANNOUNCE.dropped(current, cardId, slot, cardTitle(current, cardId)));
         },
       }),
-    [board],
+    [board, readOnly],
   );
 
   function onMoveKey(event: KeyboardEvent<HTMLButtonElement>, card: CardView): void {
@@ -169,19 +169,23 @@ export function Board({ board }: { board: Y.Doc }) {
           className="kp-enter flex flex-col items-start gap-3 rounded-2xl border border-dashed border-line bg-surface/50 p-6"
         >
           <p className="leading-relaxed text-muted">
-            This board has no columns yet. Start with the usual three, or add your own below.
+            {readOnly
+              ? 'This board has no columns yet.'
+              : 'This board has no columns yet. Start with the usual three, or add your own below.'}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              for (const title of STARTER_COLUMNS) {
-                addColumn(board, { id: createId(), title }, LOCAL_ORIGIN);
-              }
-            }}
-            className="kp-press rounded-xl bg-ink px-4 py-2 font-medium text-canvas shadow-lift"
-          >
-            Add To do, Doing and Done
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                for (const title of STARTER_COLUMNS) {
+                  addColumn(board, { id: createId(), title }, LOCAL_ORIGIN);
+                }
+              }}
+              className="kp-press rounded-xl bg-ink px-4 py-2 font-medium text-canvas shadow-lift"
+            >
+              Add To do, Doing and Done
+            </button>
+          )}
           {view.strays.length > 0 && (
             <p role="status" className="text-sm text-muted">
               {view.strays.length === 1 ? '1 card is' : `${String(view.strays.length)} cards are`}{' '}
@@ -197,6 +201,7 @@ export function Board({ board }: { board: Y.Doc }) {
             key={column.id}
             column={column}
             movingId={activeMove?.cardId ?? null}
+            readOnly={readOnly}
             instructionsId={instructionsId}
             onMoveKey={onMoveKey}
             onHandleBlur={onHandleBlur}
@@ -215,30 +220,32 @@ export function Board({ board }: { board: Y.Doc }) {
             }}
           />
         ))}
-        <form
-          onSubmit={createColumn}
-          className="flex w-[17.5rem] shrink-0 snap-start flex-col gap-2 self-start rounded-2xl border border-dashed border-line bg-surface/40 p-3"
-        >
-          <label htmlFor={`${instructionsId}-new-column`} className="px-1 text-sm font-medium">
-            New column
-          </label>
-          <div className="flex gap-2">
-            <input
-              id={`${instructionsId}-new-column`}
-              placeholder="Name"
-              value={newColumn}
-              maxLength={500}
-              onChange={(event) => setNewColumn(event.target.value)}
-              className="min-w-0 flex-1 rounded-xl border border-line bg-raised px-3 py-2 text-sm placeholder:text-muted/70"
-            />
-            <button
-              type="submit"
-              className="kp-press rounded-xl bg-ink px-3 py-2 text-sm font-medium text-canvas shadow-soft"
-            >
-              Add column
-            </button>
-          </div>
-        </form>
+        {!readOnly && (
+          <form
+            onSubmit={createColumn}
+            className="flex w-[17.5rem] shrink-0 snap-start flex-col gap-2 self-start rounded-2xl border border-dashed border-line bg-surface/40 p-3"
+          >
+            <label htmlFor={`${instructionsId}-new-column`} className="px-1 text-sm font-medium">
+              New column
+            </label>
+            <div className="flex gap-2">
+              <input
+                id={`${instructionsId}-new-column`}
+                placeholder="Name"
+                value={newColumn}
+                maxLength={500}
+                onChange={(event) => setNewColumn(event.target.value)}
+                className="min-w-0 flex-1 rounded-xl border border-line bg-raised px-3 py-2 text-sm placeholder:text-muted/70"
+              />
+              <button
+                type="submit"
+                className="kp-press rounded-xl bg-ink px-3 py-2 text-sm font-medium text-canvas shadow-soft"
+              >
+                Add column
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

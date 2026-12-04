@@ -7,8 +7,9 @@ import { z } from 'zod';
  * document. Two shapes:
  * - an account token (`/auth/token`): `sub` and `name` only; the server looks the role up in the
  *   workspace's memberships on every connect;
- * - a grant token, which carries its own grant, one workspace (`ws`) and a `role`: from
- *   `/dev/token` (honoured only with DEV_AUTH) and, from M4's sharing PR, share links.
+ * - a grant token, which carries its own grant, one workspace (`ws`) and a `role`: from a share
+ *   link (with its id, `sid`, checked against the database on every connect, D50), or from
+ *   `/dev/token` (no `sid`; honoured only with DEV_AUTH).
  */
 export const CONNECT_TOKEN_MAX_AGE_SECONDS = 15 * 60;
 const ALGORITHM = 'HS256';
@@ -20,9 +21,14 @@ const ClaimsSchema = z
     name: z.string().max(80).optional(),
     ws: z.string().refine(isValidId, 'ws must be a valid workspace id').optional(),
     role: z.enum(ROLES).optional(),
+    /** The share link a grant came from (D50); checked against `share_links` on every connect. */
+    sid: z.string().refine(isValidId, 'sid must be a valid id').optional(),
   })
   .refine((claims) => (claims.ws === undefined) === (claims.role === undefined), {
     message: 'ws and role come together',
+  })
+  .refine((claims) => claims.sid === undefined || claims.ws !== undefined, {
+    message: 'sid needs ws and role',
   });
 
 export type ConnectClaims = z.infer<typeof ClaimsSchema>;

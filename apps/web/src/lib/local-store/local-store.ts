@@ -60,6 +60,11 @@ export interface LocalStore {
   openDoc(name: string): DocHandle;
   /** Names of the docs currently open, for diagnostics and tests. */
   openNames(): string[];
+  /**
+   * Closes every open doc and its storage now, whatever handles remain (M4: before this device's
+   * data is deleted). Docs opened afterwards start afresh.
+   */
+  closeAll(): Promise<void>;
 }
 
 interface Entry {
@@ -169,6 +174,17 @@ export function createLocalStore(
     },
     openNames() {
       return [...entries.keys()];
+    },
+    async closeAll() {
+      const open = [...entries];
+      for (const [, entry] of open) {
+        if (entry.pendingClose !== undefined) {
+          clearTimeout(entry.pendingClose.timer);
+          entry.pendingClose.done();
+          delete entry.pendingClose;
+        }
+      }
+      await Promise.all(open.map(([name, entry]) => close(name, entry)));
     },
   };
 }

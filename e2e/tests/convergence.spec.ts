@@ -143,6 +143,8 @@ async function scenario(browser: Browser, restartServer: boolean): Promise<void>
     await a.page.goto('/');
     await a.page.getByRole('link', { name: 'Open my notes' }).click();
     await a.page.getByRole('button', { name: 'New note' }).click();
+    // Type only once the title has focus: keystrokes sent earlier go nowhere (D50).
+    await expect(a.page.getByRole('textbox', { name: 'Title' })).toBeFocused();
     await a.page.keyboard.type('Convergence');
     await a.page.keyboard.press('Enter');
     await a.page.keyboard.type(TEXT);

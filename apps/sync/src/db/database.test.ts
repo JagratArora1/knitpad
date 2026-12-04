@@ -211,6 +211,57 @@ function contract(name: string, fresh: FreshDatabase): void {
       await db.close();
     });
 
+    it('stores share links by hash, lists live ones, and revokes within their workspace', async () => {
+      const db = await migrated(fresh());
+      const repo = accountRepository(db);
+      await repo.createUser(user('ada'));
+      await repo.createWorkspace({ id: 'workspace-a1', ownerId: 'ada', createdAt: T0 });
+      await repo.createWorkspace({ id: 'workspace-a2', ownerId: 'ada', createdAt: T0 });
+      const link = {
+        workspaceId: 'workspace-a1',
+        permission: 'view' as const,
+        createdBy: 'ada',
+        createdAt: T0,
+        expiresAt: null,
+        revokedAt: null,
+      };
+      await repo.createShareLink({ ...link, id: 'share-01', tokenHash: 'h1' });
+      await repo.createShareLink({
+        ...link,
+        id: 'share-02',
+        tokenHash: 'h2',
+        permission: 'edit',
+        expiresAt: T0 + 10,
+      });
+      await repo.createShareLink({ ...link, id: 'share-03', tokenHash: 'h3', createdAt: T0 + 1 });
+      expect(await repo.shareLinkByHash('h2')).toEqual({
+        ...link,
+        id: 'share-02',
+        permission: 'edit',
+        expiresAt: T0 + 10,
+      });
+      expect(await repo.shareLinkByHash('nope')).toBeNull();
+      expect((await repo.shareLinkById('share-01'))?.permission).toBe('view');
+      expect((await repo.liveShareLinks('workspace-a1', T0)).map((l) => l.id)).toEqual([
+        'share-01',
+        'share-02',
+        'share-03',
+      ]);
+      // Expired at T0 + 10; revoked; and a revoke from another workspace changes nothing.
+      expect(await repo.revokeShareLink('workspace-a2', 'share-03', T0 + 5)).toBe(false);
+      expect(await repo.revokeShareLink('workspace-a1', 'share-03', T0 + 5)).toBe(true);
+      expect(await repo.revokeShareLink('workspace-a1', 'share-03', T0 + 6)).toBe(false);
+      expect((await repo.liveShareLinks('workspace-a1', T0 + 10)).map((l) => l.id)).toEqual([
+        'share-01',
+      ]);
+      expect((await repo.shareLinkById('share-03'))?.revokedAt).toBe(T0 + 5);
+      // A token hash is unique.
+      await expect(
+        repo.createShareLink({ ...link, id: 'share-04', tokenHash: 'h1' }),
+      ).rejects.toThrow();
+      await db.close();
+    });
+
     it('enforces foreign keys: no session for a user that does not exist', async () => {
       const db = await migrated(fresh());
       const repo = accountRepository(db);

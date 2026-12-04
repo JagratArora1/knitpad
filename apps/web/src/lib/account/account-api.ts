@@ -1,4 +1,4 @@
-import { isRole, isValidId, type Role } from '@knitpad/shared';
+import { isRole, isValidId, type Role, type SharePermission } from '@knitpad/shared';
 
 /** The signed-in person, as the sync server describes them (M4). */
 export interface AccountUser {
@@ -9,6 +9,22 @@ export interface AccountUser {
 
 export interface WorkspaceMembership {
   id: string;
+  role: Role;
+}
+
+/** A share link as the owner sees it (its token is shown once, at creation, D50). */
+export interface ShareLinkInfo {
+  id: string;
+  permission: SharePermission;
+  createdAt: number;
+  expiresAt: number | null;
+}
+
+/** What opening a share link gives: a connect token for its workspace, and the role. */
+export interface ShareGrantToken {
+  token: string;
+  expiresAt: number;
+  workspaceId: string;
   role: Role;
 }
 
@@ -51,6 +67,15 @@ function parseMembership(value: unknown): WorkspaceMembership | null {
     return null;
   }
   return { id, role };
+}
+
+function parseShareLink(value: unknown): ShareLinkInfo | null {
+  if (!isObject(value)) return null;
+  const { id, permission, createdAt, expiresAt } = value;
+  if (typeof id !== 'string' || (permission !== 'view' && permission !== 'edit')) return null;
+  if (typeof createdAt !== 'number') return null;
+  if (expiresAt !== null && typeof expiresAt !== 'number') return null;
+  return { id, permission, createdAt, expiresAt };
 }
 
 export function parseSession(value: unknown): SessionInfo {
@@ -136,6 +161,45 @@ export function createAccountApi(
       const membership = parseMembership(await request('POST', '/workspaces', { id }));
       if (membership === null) throw new AccountApiError(200, 'bad_response');
       return membership;
+    },
+    createShareLink: async (
+      workspaceId: string,
+      input: { permission: SharePermission; expiresInDays: 1 | 7 | 30 | null },
+    ): Promise<{ link: ShareLinkInfo; url: string }> => {
+      const json = await request('POST', `/workspaces/${workspaceId}/shares`, input);
+      const link = isObject(json) ? parseShareLink(json['link']) : null;
+      if (link === null || !isObject(json) || typeof json['url'] !== 'string') {
+        throw new AccountApiError(200, 'bad_response');
+      }
+      return { link, url: json['url'] };
+    },
+    listShareLinks: async (workspaceId: string): Promise<ShareLinkInfo[]> => {
+      const json = await request('GET', `/workspaces/${workspaceId}/shares`);
+      const links = isObject(json) && Array.isArray(json['links']) ? json['links'] : [];
+      return links.map(parseShareLink).filter((link) => link !== null);
+    },
+    revokeShareLink: async (workspaceId: string, shareId: string): Promise<void> => {
+      await request('POST', `/workspaces/${workspaceId}/shares/${shareId}/revoke`);
+    },
+    redeemShareLink: async (token: string): Promise<ShareGrantToken> => {
+      const json = await request('POST', '/shares/redeem', { token });
+      if (
+        !isObject(json) ||
+        typeof json['token'] !== 'string' ||
+        typeof json['expiresAt'] !== 'number' ||
+        typeof json['workspaceId'] !== 'string' ||
+        !isValidId(json['workspaceId']) ||
+        typeof json['role'] !== 'string' ||
+        !isRole(json['role'])
+      ) {
+        throw new AccountApiError(200, 'bad_response');
+      }
+      return {
+        token: json['token'],
+        expiresAt: json['expiresAt'],
+        workspaceId: json['workspaceId'],
+        role: json['role'],
+      };
     },
     /** Where the browser goes to start "Continue with Google"; it comes back to `next`. */
     googleStartUrl: (next: string): string =>

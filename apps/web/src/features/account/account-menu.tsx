@@ -1,5 +1,12 @@
-import { Link, useLocation } from '@tanstack/react-router';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Link, useLocation, useRouteContext } from '@tanstack/react-router';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { signOutAndClear } from '../../lib/local-store/clear-device.ts';
+import type { SyncState } from '../../lib/sync/sync-client.ts';
+
+const NO_SYNC = {
+  subscribe: () => () => undefined,
+  getSnapshot: (): SyncState | null => null,
+};
 import { accountIdentity } from '../../lib/sync/identity.ts';
 import { initials } from './initials.ts';
 import { accountErrorMessage } from './messages.ts';
@@ -12,9 +19,18 @@ import { useAccount } from './use-account.ts';
  */
 export function AccountMenu() {
   const { account, state } = useAccount();
+  const { localStore, sync, restart } = useRouteContext({ from: '__root__' });
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const syncSource = sync?.status ?? NO_SYNC;
+  const syncState = useSyncExternalStore(
+    syncSource.subscribe,
+    syncSource.getSnapshot,
+    syncSource.getSnapshot,
+  );
   const panelId = useId();
   const container = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -24,6 +40,7 @@ export function AccountMenu() {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return;
       setOpen(false);
+      setConfirmingClear(false);
       button.current?.focus();
     };
     const onPointer = (event: PointerEvent): void => {
@@ -54,6 +71,19 @@ export function AccountMenu() {
 
   const user = state.user;
   const identity = accountIdentity(user);
+
+  async function clearThisDevice(): Promise<void> {
+    if (account === null || clearing) return;
+    setClearing(true);
+    setError(null);
+    try {
+      await signOutAndClear({ account, localStore, sync });
+      restart();
+    } catch (failure) {
+      setError(accountErrorMessage(failure));
+      setClearing(false);
+    }
+  }
 
   async function signOut(): Promise<void> {
     if (account === null) return;
@@ -104,16 +134,60 @@ export function AccountMenu() {
               {error}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="kp-press mt-4 w-full rounded-xl border border-line bg-raised px-4 py-2 text-sm font-medium hover:shadow-soft"
-          >
-            Sign out
-          </button>
-          <p className="mt-2 text-xs leading-relaxed text-muted">
-            Notes stay on this device after you sign out; they stop syncing.
-          </p>
+          {confirmingClear ? (
+            <div className="mt-4 space-y-3" role="group" aria-labelledby={`${panelId}-clear`}>
+              <p id={`${panelId}-clear`} className="text-sm font-semibold">
+                Clear this device?
+              </p>
+              <p className="text-xs leading-relaxed text-muted">
+                This signs you out and deletes every note and board stored in this browser,
+                including workspaces you haven&apos;t published. Published workspaces stay in your
+                account.
+              </p>
+              {(syncState?.unsynced ?? 0) > 0 && (
+                <p className="text-xs font-medium text-danger">
+                  Some changes haven&apos;t reached the server yet and will be lost.
+                </p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  aria-disabled={clearing}
+                  onClick={() => void clearThisDevice()}
+                  className="kp-press flex-1 rounded-xl bg-danger px-3 py-2 text-sm font-medium text-white aria-disabled:opacity-70"
+                >
+                  {clearing ? 'Clearing…' : 'Sign out and clear'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingClear(false)}
+                  className="rounded-xl px-3 py-2 text-sm text-muted hover:text-ink"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="kp-press mt-4 w-full rounded-xl border border-line bg-raised px-4 py-2 text-sm font-medium hover:shadow-soft"
+              >
+                Sign out
+              </button>
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                Notes stay on this device after you sign out; they stop syncing.
+              </p>
+              <button
+                type="button"
+                onClick={() => setConfirmingClear(true)}
+                className="mt-3 w-full rounded-xl px-4 py-2 text-sm font-medium text-danger hover:bg-danger/10"
+              >
+                Sign out and clear this device…
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

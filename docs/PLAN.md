@@ -107,9 +107,9 @@ Install at start: a fractional-index library (or write one with tests: decide), 
 - [x] Workspaces server-side: `workspaces` and `memberships` tables; `onAuthenticate` resolves role from membership; "publish this local workspace" flow; tests.
 - [x] Board operations in `packages/shared/src/board.ts`: add/rename/delete column, add/edit/delete card, move card (column + fractional position). Unit tests + fast-check property: every card in exactly one column, order is total and identical across replicas.
 - [x] Board UI at `/w/$workspaceId/b/$docId`: columns and cards, drag and drop plus a full keyboard path (pick up, move, drop, cancel) with `aria-live` announcements; component tests.
-- [ ] Share links: create (view/edit, optional expiry), list, revoke; token = 32 random bytes, store SHA-256 only; `/s/$token` redemption issues a scoped JWT; tests for revoked, expired and view-only.
-- [ ] Permission UX: read-only editor and board for viewers (and server still enforces); share dialog accessible (focus trap, labelled).
-- [ ] "Sign out and clear local data on this device" with confirmation.
+- [x] Share links: create (view/edit, optional expiry), list, revoke; token = 32 random bytes, store SHA-256 only; `/s/$token` redemption issues a scoped JWT; tests for revoked, expired and view-only.
+- [x] Permission UX: read-only editor and board for viewers (and server still enforces); share dialog accessible (focus trap, labelled).
+- [x] "Sign out and clear local data on this device" with confirmation.
 - [ ] E2E: owner creates edit and view links; guest via view link cannot change the note (UI and server); guest via edit link edits live; board card moved concurrently by two contexts ends in one column.
 
 **Acceptance:** all tests above pass; a share link can be revoked and stops working on next connect.

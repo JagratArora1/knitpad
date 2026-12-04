@@ -866,3 +866,64 @@ git push`; GitHub then marks the PR merged. Found on PR #1: Vercel's Hobby plan 
     `createdAt` once.
   - A Playwright spec drags cards with the mouse, moves one with the keyboard, reloads, and checks
     that a second browser saw every move live.
+
+## D50. Share links, read-only viewers, and clearing a device (M4)
+
+- **Date:** 2026-12-04
+- **Context:** M4's third PR (D47), PLAN boxes 5 to 7.
+- **Share links (server):**
+  - Table `share_links` (migration 2): workspace, permission (view or edit; a link never grants
+    owner), creator, creation time, an optional expiry of 1, 7 or 30 days, and revocation time. The
+    token is 32 random bytes; only its SHA-256 is stored, and it is shown once, in the creation
+    answer.
+  - Who may share: members whose role allows `workspace.share` (owners and editors). Routes:
+    `POST /workspaces/:id/shares` to create, `GET` the same path to list working links,
+    `POST /workspaces/:id/shares/:shareId/revoke` to revoke.
+  - Opening a link is `POST /shares/redeem`. It returns a 15-minute grant token with the workspace,
+    the role and the link's id (`sid`). It works without an account (the `sub` is then
+    `guest-…`); signed in, the token names the person. Rate limit: 60 per client per 15 minutes.
+  - `onAuthenticate` gives a grant token with `sid` the role the link grants _now_, read from the
+    database on every connect. A revoked or expired link, or a document in another workspace, is
+    refused, whatever the token claims.
+  - **Revocation acts at once, not at the next connect.** The server closes the document
+    connections that authenticated through the revoked link, with the reason `share link
+revoked`; other members' connections are untouched.
+    - First attempt: closing every connection of the workspace. Tests showed the Hocuspocus 4
+      provider does not re-authenticate after a document-level close, so members' sync would
+      have stopped silently.
+    - The client treats that close reason, or a refused authentication, as a denial. It asks the
+      server once more (redeeming the link again). If the link no longer works, the grant ends:
+      the workspace stops syncing on that device, and what the device already had stays, shown
+      read-only under "Access ended". A link can stop future access; it can't take back what was
+      read, and pretending otherwise (deleting it silently) would surprise more than protect.
+- **Share links (web):**
+  - `/s/<token>` opens a link. The redeemed grant is kept on the device in `knitpad:shares`
+    (localStorage; the links are bearer secrets, removed by "clear this device"). The page
+    replaces itself in history, then opens the workspace.
+  - Sync access now covers shared workspaces; membership wins when both apply.
+  - The share dialog, for members who may share, is a native modal `<dialog>`. It is labelled and
+    described, the page behind it is inert (so focus stays inside), Escape closes it, and focus
+    returns to the Share button. In it you choose view or edit and an expiry, create a link, copy
+    it, list working links and revoke them.
+  - jsdom has no `showModal`; the test setup adds a minimal stand-in.
+- **Read-only for viewers (box 6):** a viewer, by membership or a view link, sees the note editor
+  with `editable: false` and `aria-readonly`, no formatting toolbar, a read-only title, and a
+  "View only" notice. The board shows no grips, edit or delete buttons, forms or drag and drop.
+  "New note" and "New board" are disabled. Viewers write nothing, not even meta, since the server
+  drops a viewer's updates (D32) and they would only diverge locally.
+- **Sign out and clear this device (box 7):**
+  - An account-menu action, behind a confirmation. The confirmation says that workspaces never
+    published are deleted too, and warns when changes haven't synced yet.
+  - The session is ended on the server first, because the cookie is HttpOnly. Offline, nothing is
+    deleted, so nobody is left signed in with an empty device.
+  - Then sync stops, every open doc closes (`LocalStore.closeAll`), every IndexedDB database named
+    `ws/…` (y-indexeddb names each doc's database after the doc) and every `knitpad:` localStorage
+    key are deleted, and the app restarts with a full reload. The service worker's cached app
+    files stay: they hold no notes.
+  - It needs `indexedDB.databases()` (Chrome, Safari, and Firefox 126 or later); without it, the
+    action reports an error and deletes nothing.
+- **Found while testing: the cause of D45's occasional convergence failure.** The spec typed right
+  after "New note", before the title had focus, so on a busy machine the first person's keystrokes
+  went nowhere. The `copies.txt` attachment added in D45 showed it: person A's own copy was empty,
+  identical to B's. The convergence and sync-status specs now wait for the title to take focus,
+  as the other specs already did.

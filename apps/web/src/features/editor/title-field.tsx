@@ -27,11 +27,13 @@ export function TitleField({
   workspace,
   noteId,
   onEnter,
+  readOnly = false,
 }: {
   note: Y.Doc;
   workspace: Y.Doc;
   noteId: string;
   onEnter: () => void;
+  readOnly?: boolean;
 }) {
   const title = useNoteTitle(note);
   const input = useRef<HTMLInputElement>(null);
@@ -39,8 +41,8 @@ export function TitleField({
   // A note opened without a title (just created) starts with the cursor in the title. Only on
   // mount: focus never jumps while someone is typing elsewhere.
   useEffect(() => {
-    if (readNoteTitle(note) === '') input.current?.focus();
-  }, [note]);
+    if (!readOnly && readNoteTitle(note) === '') input.current?.focus();
+  }, [note, readOnly]);
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     if (event.key !== 'Enter') return;
@@ -55,6 +57,7 @@ export function TitleField({
       aria-label="Title"
       placeholder="Untitled"
       value={title}
+      readOnly={readOnly}
       maxLength={200}
       onChange={(event) => {
         setNoteTitle(note, event.target.value, LOCAL_ORIGIN);

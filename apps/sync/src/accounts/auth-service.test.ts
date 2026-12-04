@@ -226,3 +226,85 @@ describe('publishing a workspace', () => {
     ]);
   });
 });
+
+describe('share links (D50)', () => {
+  async function owned() {
+    const owner = await signedUp('owner@example.test');
+    await service.publishWorkspace(owner.user.id, 'workspace-1');
+    return owner.user.id;
+  }
+
+  /** Adds a member directly (inviting members isn't a feature yet). */
+  async function member(email: string, role: 'editor' | 'viewer'): Promise<string> {
+    const session = await signedUp(email);
+    await db.run(
+      'INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (?, ?, ?, ?)',
+      ['workspace-1', session.user.id, role, clock],
+    );
+    return session.user.id;
+  }
+
+  it('lets owners and editors create links; never viewers or strangers', async () => {
+    const ownerId = await owned();
+    const editorId = await member('ed@example.test', 'editor');
+    const viewerId = await member('vi@example.test', 'viewer');
+    const stranger = (await signedUp('st@example.test')).user.id;
+    const input = { permission: 'view' as const, expiresInDays: null };
+    expect(await service.createShareLink(ownerId, 'workspace-1', input)).not.toBeNull();
+    expect(await service.createShareLink(editorId, 'workspace-1', input)).not.toBeNull();
+    expect(await service.createShareLink(viewerId, 'workspace-1', input)).toBeNull();
+    expect(await service.createShareLink(stranger, 'workspace-1', input)).toBeNull();
+    expect(await service.listShareLinks(viewerId, 'workspace-1')).toBeNull();
+    expect(await service.revokeShareLink(stranger, 'workspace-1', 'x')).toBe('forbidden');
+  });
+
+  it('stores only the hash of a 256-bit token, and grants view or edit, never owner', async () => {
+    const ownerId = await owned();
+    const view = await service.createShareLink(ownerId, 'workspace-1', {
+      permission: 'view',
+      expiresInDays: null,
+    });
+    const edit = await service.createShareLink(ownerId, 'workspace-1', {
+      permission: 'edit',
+      expiresInDays: null,
+    });
+    expect(view?.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const stored = await db.all<{ token_hash: string }>('SELECT token_hash FROM share_links');
+    expect(stored.map((row) => row.token_hash)).not.toContain(view?.token);
+    expect((await service.redeemShareLink(view?.token ?? ''))?.role).toBe('viewer');
+    expect((await service.redeemShareLink(edit?.token ?? ''))?.role).toBe('editor');
+    expect(await service.redeemShareLink('x'.repeat(43))).toBeNull();
+    expect(await service.shareRole(edit?.link.id ?? '', 'workspace-1')).toBe('editor');
+    // A link works only for its own workspace.
+    expect(await service.shareRole(edit?.link.id ?? '', 'workspace-2')).toBeNull();
+  });
+
+  it('stops working when it expires or is revoked, and drops off the list', async () => {
+    const ownerId = await owned();
+    const week = await service.createShareLink(ownerId, 'workspace-1', {
+      permission: 'view',
+      expiresInDays: 7,
+    });
+    const forever = await service.createShareLink(ownerId, 'workspace-1', {
+      permission: 'edit',
+      expiresInDays: null,
+    });
+    if (week === null || forever === null) throw new Error('links not created');
+    expect(week.link.expiresAt).toBe(clock + 7 * 24 * 60 * 60 * 1000);
+    // Made in the same instant here, so listed by id: compare as sets.
+    const listed = (await service.listShareLinks(ownerId, 'workspace-1'))?.map((l) => l.id);
+    expect([...(listed ?? [])].sort()).toEqual([week.link.id, forever.link.id].sort());
+
+    expect(await service.revokeShareLink(ownerId, 'workspace-1', forever.link.id)).toBe('revoked');
+    expect(await service.revokeShareLink(ownerId, 'workspace-1', forever.link.id)).toBe(
+      'not-found',
+    );
+    expect(await service.redeemShareLink(forever.token)).toBeNull();
+    expect(await service.shareRole(forever.link.id, 'workspace-1')).toBeNull();
+
+    clock = week.link.expiresAt ?? 0;
+    expect(await service.redeemShareLink(week.token)).toBeNull();
+    expect(await service.shareRole(week.link.id, 'workspace-1')).toBeNull();
+    expect(await service.listShareLinks(ownerId, 'workspace-1')).toEqual([]);
+  });
+});

@@ -5,6 +5,7 @@ import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
 import { workspaceDocName } from './default-workspace.ts';
 import { useWorkspaceEntries } from './use-workspace-entries.ts';
+import { useWorkspaceRole } from './use-workspace-role.ts';
 import { WorkspaceSync } from './workspace-sync.tsx';
 
 export const DEFAULT_WORKSPACE_NAME = 'My notes';
@@ -53,15 +54,17 @@ export function WorkspaceLayout() {
   const notes = entries.filter((entry) => entry.kind === 'note');
   const boards = entries.filter((entry) => entry.kind === 'board');
   const navigate = useNavigate();
+  // Viewers can't add notes or boards (the server would drop them, D50).
+  const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
 
   useEffect(() => {
-    if (ready === null) return;
+    if (ready === null || readOnly) return;
     ensureWorkspaceMeta(
       ready,
       { name: DEFAULT_WORKSPACE_NAME, createdAt: Date.now() },
       LOCAL_ORIGIN,
     );
-  }, [ready]);
+  }, [ready, readOnly]);
 
   function createNote(): void {
     if (ready === null) return;
@@ -91,7 +94,7 @@ export function WorkspaceLayout() {
           id="notes-heading"
           title="Notes"
           action="New note"
-          disabled={ready === null}
+          disabled={ready === null || readOnly}
           onCreate={createNote}
         />
         {workspace.status === 'loading' && (
@@ -130,7 +133,7 @@ export function WorkspaceLayout() {
             id="boards-heading"
             title="Boards"
             action="New board"
-            disabled={ready === null}
+            disabled={ready === null || readOnly}
             onCreate={createBoard}
           />
         </div>

@@ -4,7 +4,7 @@
 without conflicts when it reconnects.**
 
 > Status: in development. Milestones M0 to M3 are complete: the offline editor, live collaboration and
-> the convergence proofs. M4 is under way: kanban boards work, and accounts and synced workspaces
+> the convergence proofs. M4 is under way: kanban boards work, and accounts, synced workspaces and share links
 > work against a local sync server. Features below are **planned** unless marked as working. See
 > [docs/PLAN.md](docs/PLAN.md).
 
@@ -28,7 +28,7 @@ same document when they land, with no "conflict" dialog and no lost work.
 | Fully usable offline: installable PWA with IndexedDB persistence                                          | Working (M1), tested offline in Playwright                                                           |
 | Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Working (M2, M3); proven by the tests below                                                          |
 | Live collaboration with presence, cursors and avatars                                                     | Working (M2) with a local sync server; hosted in M8                                                  |
-| Share links with view or edit permission, enforced on the server                                          | Planned (M4); permission model in M0                                                                 |
+| Share links with view or edit permission, enforced on the server                                          | Working with a local sync server (M4): expiring, revocable at once, read-only UI for viewers         |
 | Version history and snapshots with restore; per-user undo and redo                                        | Planned (M5)                                                                                         |
 | On-device semantic search with WebGPU (transformers.js, WASM fallback); note text never leaves the device | Planned (M6, stretch)                                                                                |
 | No account needed locally; an account only to sync or share                                               | Working with a local sync server (M4): email and password, Google, publish a workspace; hosted in M8 |

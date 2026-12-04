@@ -14,6 +14,8 @@ test('the status pill counts offline changes, then reports them synced', async (
   await page.goto('/');
   await page.getByRole('link', { name: 'Open my notes' }).click();
   await page.getByRole('button', { name: 'New note' }).click();
+  // Type only once the title has focus: keystrokes sent earlier go nowhere (D50).
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
   await page.keyboard.type('Train notes');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Online line.');

@@ -1,7 +1,13 @@
-import { createId, type Role } from '@knitpad/shared';
+import { can, createId, roleForShareLink, type Role, type SharePermission } from '@knitpad/shared';
 import type { SqlDatabase } from '../db/sql.ts';
 import type { Logger } from '../logger.ts';
-import { accountRepository, type Membership, type User } from './account-repository.ts';
+import {
+  accountRepository,
+  isLive,
+  type Membership,
+  type ShareLink,
+  type User,
+} from './account-repository.ts';
 import type { GoogleProfile } from './google.ts';
 import { MAILS, type Mail, type Mailer } from './mailer.ts';
 import {
@@ -15,6 +21,10 @@ import {
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const SIGN_UP_LINK_TTL_MS = 24 * 60 * 60 * 1000;
 export const RESET_LINK_TTL_MS = 60 * 60 * 1000;
+/** How long a share link may last, in days; null for no expiry (D50). */
+export const SHARE_EXPIRY_DAYS = [1, 7, 30] as const;
+export type ShareExpiryDays = (typeof SHARE_EXPIRY_DAYS)[number];
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What the browser may know about the signed-in person. */
 export interface PublicUser {
@@ -234,6 +244,66 @@ export function createAuthService(options: {
         const role = await tx.roleIn(workspaceId, userId);
         return role === null ? { status: 'taken' } : { status: 'member', role };
       });
+    },
+
+    /**
+     * Creates a share link (D50): a 256-bit token, of which only the hash is stored, granting view or
+     * edit (never owner). Only members whose role may share can make one; null otherwise.
+     */
+    async createShareLink(
+      userId: string,
+      workspaceId: string,
+      input: { permission: SharePermission; expiresInDays: ShareExpiryDays | null },
+    ): Promise<{ link: ShareLink; token: string } | null> {
+      const role = await repo.roleIn(workspaceId, userId);
+      if (role === null || !can(role, 'workspace.share')) return null;
+      const token = randomToken();
+      const createdAt = now();
+      const link: ShareLink = {
+        id: createId(),
+        workspaceId,
+        permission: input.permission,
+        createdBy: userId,
+        createdAt,
+        expiresAt: input.expiresInDays === null ? null : createdAt + input.expiresInDays * DAY_MS,
+        revokedAt: null,
+      };
+      await repo.createShareLink({ ...link, tokenHash: hashToken(token) });
+      return { link, token };
+    },
+
+    /** The workspace's working links, for members who may share; null for anyone else. */
+    async listShareLinks(userId: string, workspaceId: string): Promise<ShareLink[] | null> {
+      const role = await repo.roleIn(workspaceId, userId);
+      if (role === null || !can(role, 'workspace.share')) return null;
+      return repo.liveShareLinks(workspaceId, now());
+    },
+
+    async revokeShareLink(
+      userId: string,
+      workspaceId: string,
+      shareId: string,
+    ): Promise<'revoked' | 'not-found' | 'forbidden'> {
+      const role = await repo.roleIn(workspaceId, userId);
+      if (role === null || !can(role, 'workspace.share')) return 'forbidden';
+      return (await repo.revokeShareLink(workspaceId, shareId, now())) ? 'revoked' : 'not-found';
+    },
+
+    /** Opens a share link: its workspace and the role it grants, or null if it doesn't work. */
+    async redeemShareLink(token: string): Promise<{ link: ShareLink; role: Role } | null> {
+      const link = await repo.shareLinkByHash(hashToken(token));
+      if (link === null || !isLive(link, now())) return null;
+      return { link, role: roleForShareLink(link.permission) };
+    },
+
+    /**
+     * The role a share link grants in a workspace right now, checked on every connect: null once it
+     * is revoked or expired, so it stops working at the next connect (PLAN M4 acceptance).
+     */
+    async shareRole(shareId: string, workspaceId: string): Promise<Role | null> {
+      const link = await repo.shareLinkById(shareId);
+      if (link === null || link.workspaceId !== workspaceId || !isLive(link, now())) return null;
+      return roleForShareLink(link.permission);
     },
 
     membershipsOf(userId: string): Promise<Membership[]> {

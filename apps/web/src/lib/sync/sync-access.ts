@@ -1,4 +1,5 @@
 import type { AccountStore } from '../account/account-store.ts';
+import type { ShareGrants } from '../share/share-grants.ts';
 import { devTokenGetter } from './dev-token.ts';
 import { accountIdentity, type Identity } from './identity.ts';
 
@@ -14,21 +15,47 @@ export interface SyncAccess {
   readonly getToken: (workspaceId: string) => Promise<string>;
   /** The presence identity; the same object until it changes. */
   readonly identity: () => Identity;
+  /**
+   * The server refused this workspace's connection, or closed it because a share link was revoked
+   * (D50): find out whether access still holds (and stop syncing if not).
+   */
+  readonly denied?: (workspaceId: string) => void;
 }
 
 /**
- * The real rules: signed in, a workspace syncs if the account is a member of it on the server
- * (published by its owner). Everything else stays on this device.
+ * The real rules: a workspace syncs if the signed-in account is a member of it on the server
+ * (published by its owner), or if this device opened a share link to it (D50). Everything else
+ * stays on this device. Membership wins over a share link for the same workspace.
  */
-export function accountAccess(account: AccountStore, guest: Identity): SyncAccess {
+export function accountAccess(
+  account: AccountStore,
+  guest: Identity,
+  shares: ShareGrants | null = null,
+): SyncAccess {
   let memo: { key: string; identity: Identity } | null = null;
+  const isMember = (workspaceId: string): boolean => {
+    const state = account.getSnapshot();
+    return state.status === 'signed-in' && state.workspaces.has(workspaceId);
+  };
   return {
-    subscribe: account.subscribe,
-    canSync: (workspaceId) => {
-      const state = account.getSnapshot();
-      return state.status === 'signed-in' && state.workspaces.has(workspaceId);
+    subscribe: (listener) => {
+      const offAccount = account.subscribe(listener);
+      const offShares = shares?.subscribe(listener);
+      return () => {
+        offAccount();
+        offShares?.();
+      };
     },
-    getToken: () => account.connectToken(),
+    canSync: (workspaceId) =>
+      isMember(workspaceId) || (shares?.getSnapshot().live.has(workspaceId) ?? false),
+    getToken: (workspaceId) =>
+      isMember(workspaceId) || shares === null
+        ? account.connectToken()
+        : shares.connectToken(workspaceId),
+    denied: (workspaceId) => {
+      if (isMember(workspaceId)) void account.refresh();
+      else void shares?.recheck(workspaceId);
+    },
     identity: () => {
       const user = account.getSnapshot().user;
       if (user === null) return guest;

@@ -11,6 +11,7 @@ import { NotePage } from './features/editor/note-page.tsx';
 import { ResetPasswordPage } from './features/account/reset-password-page.tsx';
 import { SignInPage } from './features/account/sign-in-page.tsx';
 import { SignUpPage } from './features/account/sign-up-page.tsx';
+import { SharePage } from './features/share/share-page.tsx';
 import { VerifyEmailPage } from './features/account/verify-email-page.tsx';
 import { ensureDefaultWorkspaceId } from './features/workspace/default-workspace.ts';
 import { WorkspaceHome, WorkspaceLayout } from './features/workspace/workspace-layout.tsx';
@@ -22,6 +23,7 @@ import {
 import { createAccountApi } from './lib/account/account-api.ts';
 import { createAccountStore, type AccountStore } from './lib/account/account-store.ts';
 import { createLocalStore, type LocalStore } from './lib/local-store/index.ts';
+import { createShareGrants, type ShareGrants } from './lib/share/share-grants.ts';
 import { httpUrlFor } from './lib/sync/dev-token.ts';
 import { localIdentity } from './lib/sync/identity.ts';
 import { accountAccess, type SyncAccess } from './lib/sync/sync-access.ts';
@@ -37,7 +39,7 @@ import { RootLayout } from './routes/root-layout.tsx';
  *   /w/$workspaceId/n/$docId   note editor (M1)
  *   /sign-in, /sign-up         accounts (M4); /verify-email and /reset-password take emailed links
  *   /w/$workspaceId/b/$docId   kanban board (M4)
- *   /s/$token                  share-link redemption (M4)
+ *   /s/$token                  opens a share link (M4, D50)
  */
 export interface RouterContext {
   localStore: LocalStore;
@@ -47,6 +49,10 @@ export interface RouterContext {
   sync: SyncClient | null;
   /** The account (M4), or null when there is no sync server to hold one. */
   account: AccountStore | null;
+  /** Workspaces opened through share links on this device (M4, D50); null without a sync server. */
+  shares: ShareGrants | null;
+  /** Starts the app afresh (a full reload), e.g. after this device's data was cleared. */
+  restart: () => void;
 }
 
 /** Search params of the account pages: only strings, anything else dropped. */
@@ -134,8 +140,19 @@ const boardRoute = createRoute({
   component: BoardPage,
 });
 
+const shareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/s/$token',
+  beforeLoad: ({ params }) => {
+    // A link token is 32 random bytes in base64url; anything else is not a link.
+    if (!/^[A-Za-z0-9_-]{43}$/.test(params.token)) throw notFound();
+  },
+  component: SharePage,
+});
+
 const routeTree = rootRoute.addChildren([
   homeRoute,
+  shareRoute,
   signInRoute,
   signUpRoute,
   verifyEmailRoute,
@@ -152,6 +169,8 @@ export interface AppRouterOptions {
   storageHealth?: StorageHealth;
   sync?: SyncClient | null;
   account?: AccountStore | null;
+  shares?: ShareGrants | null;
+  restart?: () => void;
   /** The sync server's WebSocket URL; default `VITE_SYNC_URL` (unset: local-only). */
   syncUrl?: string;
   /**
@@ -168,10 +187,14 @@ export function createAppRouter(options: AppRouterOptions = {}) {
     const syncUrl = options.syncUrl ?? import.meta.env.VITE_SYNC_URL;
     let sync: SyncClient | null = null;
     let account: AccountStore | null = null;
+    let shares: ShareGrants | null = null;
     if (syncUrl !== undefined && syncUrl !== '') {
-      account = createAccountStore({ api: createAccountApi(httpUrlFor(syncUrl)) });
+      const api = createAccountApi(httpUrlFor(syncUrl));
+      account = createAccountStore({ api });
+      shares = createShareGrants({ api });
       void account.refresh();
-      const access = options.devAccess?.(syncUrl) ?? accountAccess(account, localIdentity());
+      const access =
+        options.devAccess?.(syncUrl) ?? accountAccess(account, localIdentity(), shares);
       sync = createSyncClient({ url: syncUrl, access });
     }
     context = {
@@ -182,6 +205,8 @@ export function createAppRouter(options: AppRouterOptions = {}) {
       storageHealth: durable.health,
       sync,
       account,
+      shares,
+      restart: options.restart ?? (() => window.location.assign('/')),
     };
   } else {
     context = {
@@ -189,6 +214,8 @@ export function createAppRouter(options: AppRouterOptions = {}) {
       storageHealth: options.storageHealth ?? PERSISTENT_HEALTH,
       sync: options.sync ?? null,
       account: options.account ?? null,
+      shares: options.shares ?? null,
+      restart: options.restart ?? (() => window.location.assign('/')),
     };
   }
   return createRouter({
