@@ -1,4 +1,5 @@
-// Asserts that the web app's production build carries no end-to-end test hook (M3, D44).
+// Asserts that the web app's production build carries no end-to-end test hook (M3, D44), nor
+// the dev-token sync path that only end-to-end builds use (M4, D48).
 // `npm run check` runs it right after `npm run build`; builds made with KNITPAD_TEST_HOOK=1
 // (Playwright's) include `window.__knitpad` and must never be deployed.
 //
@@ -6,7 +7,14 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const MARKERS = ['__knitpad', 'knitpad-test-hook', 'knitpad:test-sync-url'];
+// The test hook, and the dev-token sync path that only e2e builds may use (D48).
+const MARKERS = [
+  '__knitpad',
+  'knitpad-test-hook',
+  'knitpad:test-sync-url',
+  'knitpad:test-accounts',
+  '/dev/token',
+];
 const dist = path.resolve(process.argv[2] ?? 'apps/web/dist');
 
 /** Prints a line to stderr and exits with status 1. */

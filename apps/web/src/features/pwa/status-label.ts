@@ -30,7 +30,8 @@ export function statusLabel(
   sync: SyncState | null,
   showPending = true,
 ): StatusLabel {
-  if (sync === null) {
+  // Local-only: no sync server, or nothing open syncs (signed out, or a workspace not published).
+  if (sync === null || sync.docs === 0) {
     return online
       ? { text: 'Online', spoken: 'Online', dot: 'kp-pulse bg-success' }
       : { text: SAVED_HERE, spoken: SAVED_HERE, dot: 'bg-muted' };

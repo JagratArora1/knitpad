@@ -28,7 +28,7 @@ describe('DEV_AUTH configuration', () => {
 
 describe('POST /dev/token when disabled', () => {
   it('does not exist', async () => {
-    const { server, httpUrl } = await startServer();
+    const { server, httpUrl } = await startServer(':memory:', { DEV_AUTH: 'false' });
     const response = await post(httpUrl, { workspaceId: WORKSPACE });
     expect(response.status).toBe(404);
     await server.stop();

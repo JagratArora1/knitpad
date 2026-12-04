@@ -7,6 +7,10 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router';
 import { NotePage } from './features/editor/note-page.tsx';
+import { ResetPasswordPage } from './features/account/reset-password-page.tsx';
+import { SignInPage } from './features/account/sign-in-page.tsx';
+import { SignUpPage } from './features/account/sign-up-page.tsx';
+import { VerifyEmailPage } from './features/account/verify-email-page.tsx';
 import { ensureDefaultWorkspaceId } from './features/workspace/default-workspace.ts';
 import { WorkspaceHome, WorkspaceLayout } from './features/workspace/workspace-layout.tsx';
 import {
@@ -14,9 +18,12 @@ import {
   PERSISTENT_HEALTH,
   type StorageHealth,
 } from './lib/local-store/durable-persistence.ts';
+import { createAccountApi } from './lib/account/account-api.ts';
+import { createAccountStore, type AccountStore } from './lib/account/account-store.ts';
 import { createLocalStore, type LocalStore } from './lib/local-store/index.ts';
-import { devTokenGetter, localUserId } from './lib/sync/dev-token.ts';
+import { httpUrlFor } from './lib/sync/dev-token.ts';
 import { localIdentity } from './lib/sync/identity.ts';
+import { accountAccess, type SyncAccess } from './lib/sync/sync-access.ts';
 import { createSyncClient, type SyncClient } from './lib/sync/sync-client.ts';
 import { HomePage } from './routes/home.tsx';
 import { NotFoundPage } from './routes/not-found.tsx';
@@ -27,6 +34,7 @@ import { RootLayout } from './routes/root-layout.tsx';
  *   /                          start page; creates this device's default workspace (M1)
  *   /w/$workspaceId            workspace: notes sidebar (M1)
  *   /w/$workspaceId/n/$docId   note editor (M1)
+ *   /sign-in, /sign-up         accounts (M4); /verify-email and /reset-password take emailed links
  *   /w/$workspaceId/b/$docId   kanban board (M4)
  *   /s/$token                  share-link redemption (M4)
  */
@@ -36,6 +44,20 @@ export interface RouterContext {
   storageHealth: StorageHealth;
   /** The sync client, or null when the app runs local-only (no VITE_SYNC_URL). */
   sync: SyncClient | null;
+  /** The account (M4), or null when there is no sync server to hold one. */
+  account: AccountStore | null;
+}
+
+/** Search params of the account pages: only strings, anything else dropped. */
+function stringParams<K extends string>(keys: readonly K[]) {
+  return (search: Record<string, unknown>): Partial<Record<K, string>> => {
+    const out: Partial<Record<K, string>> = {};
+    for (const key of keys) {
+      const value = search[key];
+      if (typeof value === 'string' && value.length <= 2048) out[key] = value;
+    }
+    return out;
+  };
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -74,8 +96,40 @@ const noteRoute = createRoute({
   component: NotePage,
 });
 
+const signInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sign-in',
+  validateSearch: stringParams(['next', 'error']),
+  component: SignInPage,
+});
+
+const signUpRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sign-up',
+  validateSearch: stringParams(['next']),
+  component: SignUpPage,
+});
+
+const verifyEmailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/verify-email',
+  validateSearch: stringParams(['token']),
+  component: VerifyEmailPage,
+});
+
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/reset-password',
+  validateSearch: stringParams(['token']),
+  component: ResetPasswordPage,
+});
+
 const routeTree = rootRoute.addChildren([
   homeRoute,
+  signInRoute,
+  signUpRoute,
+  verifyEmailRoute,
+  resetPasswordRoute,
   workspaceRoute.addChildren([workspaceIndexRoute, noteRoute]),
 ]);
 
@@ -87,8 +141,14 @@ export interface AppRouterOptions {
   localStore?: LocalStore;
   storageHealth?: StorageHealth;
   sync?: SyncClient | null;
+  account?: AccountStore | null;
   /** The sync server's WebSocket URL; default `VITE_SYNC_URL` (unset: local-only). */
   syncUrl?: string;
+  /**
+   * End-to-end builds only (D48): replaces the account's sync rules, so specs about sync can sync
+   * every workspace without signing in. main.tsx passes it only when the test hook is built in.
+   */
+  devAccess?: (syncUrl: string) => SyncAccess;
 }
 
 export function createAppRouter(options: AppRouterOptions = {}) {
@@ -96,14 +156,14 @@ export function createAppRouter(options: AppRouterOptions = {}) {
   if (options.localStore === undefined) {
     const durable = durablePersistence();
     const syncUrl = options.syncUrl ?? import.meta.env.VITE_SYNC_URL;
-    const sync =
-      syncUrl === undefined || syncUrl === ''
-        ? null
-        : createSyncClient({
-            url: syncUrl,
-            getToken: devTokenGetter({ syncUrl, userId: localUserId() }),
-            identity: localIdentity(),
-          });
+    let sync: SyncClient | null = null;
+    let account: AccountStore | null = null;
+    if (syncUrl !== undefined && syncUrl !== '') {
+      account = createAccountStore({ api: createAccountApi(httpUrlFor(syncUrl)) });
+      void account.refresh();
+      const access = options.devAccess?.(syncUrl) ?? accountAccess(account, localIdentity());
+      sync = createSyncClient({ url: syncUrl, access });
+    }
     context = {
       localStore: createLocalStore(durable.factory, {
         closeDelayMs: CLOSE_DELAY_MS,
@@ -111,12 +171,14 @@ export function createAppRouter(options: AppRouterOptions = {}) {
       }),
       storageHealth: durable.health,
       sync,
+      account,
     };
   } else {
     context = {
       localStore: options.localStore,
       storageHealth: options.storageHealth ?? PERSISTENT_HEALTH,
       sync: options.sync ?? null,
+      account: options.account ?? null,
     };
   }
   return createRouter({

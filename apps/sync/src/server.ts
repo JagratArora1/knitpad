@@ -1,9 +1,16 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Database } from '@hocuspocus/extension-database';
 import { Server } from '@hocuspocus/server';
+import { createAuthRoutes } from './accounts/auth-routes.ts';
+import { createAuthService, type AuthService } from './accounts/auth-service.ts';
+import { createGoogleClient, type GoogleClient } from './accounts/google.ts';
+import { createOutbox, createResendMailer, type Mailer, type Outbox } from './accounts/mailer.ts';
+import { createRateLimiter } from './accounts/rate-limit.ts';
 import { authorizeConnection, denialReason, type ConnectionContext } from './auth/authorize.ts';
 import { DEV_TOKEN_PATH, handleDevToken } from './auth/dev-token.ts';
 import type { SyncConfig } from './config.ts';
+import type { SqlDatabase } from './db/sql.ts';
+import { sendJson } from './http.ts';
 import type { Logger } from './logger.ts';
 import type { DocumentStore } from './store/document-store.ts';
 
@@ -18,58 +25,103 @@ export interface SyncServer {
   start(): Promise<{ port: number }>;
   /** Closes connections, flushes pending stores and stops listening. Safe to call twice. */
   stop(): Promise<void>;
+  /** The account rules, for tests that set up users and workspaces directly. */
+  readonly accounts: AuthService;
 }
 
-function sendJson(response: ServerResponse, status: number, body: unknown): void {
-  response.writeHead(status, {
-    'content-type': 'application/json; charset=utf-8',
-    'cache-control': 'no-store',
-  });
-  response.end(JSON.stringify(body));
+/** What the server needs besides its configuration. Tests replace the mailer and Google. */
+export interface SyncServerDeps {
+  store: DocumentStore;
+  /** Accounts and workspaces (M4), already migrated (db/open-database.ts). */
+  db: SqlDatabase;
+  mailer?: Mailer;
+  /** Null turns Google off; default: from the configuration. */
+  google?: GoogleClient | null;
+  now?: () => number;
 }
 
-/**
- * Answers every plain HTTP request: GET /health, POST /dev/token when enabled (D33), otherwise 404.
- * WebSocket upgrades never reach this function; Hocuspocus handles them.
- */
-async function handleHttp(
-  request: IncomingMessage,
-  response: ServerResponse,
-  startedAt: number,
-  config: SyncConfig,
-): Promise<void> {
-  const path = new URL(request.url ?? '/', 'http://localhost').pathname;
-  if (path === '/health' && (request.method === 'GET' || request.method === 'HEAD')) {
-    const body: HealthBody = {
-      status: 'ok',
-      service: 'knitpad-sync',
-      uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
-    };
-    sendJson(response, 200, body);
-    return;
-  }
-  if (path === DEV_TOKEN_PATH && config.devAuth) {
-    await handleDevToken(request, response, {
-      secret: config.jwtSecret,
-      allowedOrigins: config.allowedOrigins,
-    });
-    return;
-  }
-  sendJson(response, 404, { error: 'not_found' });
-}
+const OUTBOX_PATH = '/dev/outbox';
+const PRUNE_INTERVAL_MS = 60 * 60 * 1000;
 
 /**
- * Builds the sync server: Hocuspocus with a health endpoint, persisting documents in `store`
- * (SQLite or Postgres, D30) through the Database extension. Later M2 tasks add onAuthenticate (JWT)
- * and origin checks; see docs/ARCHITECTURE.md#sync-server.
+ * Builds the sync server: Hocuspocus with plain HTTP routes beside it (`/health`, the account
+ * routes, and the development-only `/dev/*`), persisting documents in the document store (SQLite or
+ * Postgres, D30) and accounts in `db`. See docs/ARCHITECTURE.md, Components.
  */
 export function createSyncServer(
   config: SyncConfig,
   logger: Logger,
-  store: DocumentStore,
+  deps: SyncServerDeps,
 ): SyncServer {
   const startedAt = Date.now();
+  const { store, db } = deps;
   let stopped: Promise<void> | undefined;
+
+  let outbox: Outbox | null = null;
+  let mailer: Mailer;
+  if (deps.mailer !== undefined) mailer = deps.mailer;
+  else if (config.mail.transport === 'resend') {
+    mailer = createResendMailer({ apiKey: config.mail.apiKey, from: config.mail.from });
+  } else mailer = outbox = createOutbox();
+  const google =
+    deps.google !== undefined
+      ? deps.google
+      : config.google === null
+        ? null
+        : createGoogleClient({
+            ...config.google,
+            redirectUri: `${config.publicUrl}/auth/google/callback`,
+          });
+  const accounts = createAuthService({
+    db,
+    mailer,
+    appUrl: config.appUrl,
+    logger,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  const authRoutes = createAuthRoutes({
+    service: accounts,
+    google,
+    limiter: createRateLimiter(deps.now),
+    logger,
+    jwtSecret: config.jwtSecret,
+    allowedOrigins: config.allowedOrigins,
+    appUrl: config.appUrl,
+    secureCookies: new URL(config.publicUrl).protocol === 'https:',
+    trustProxy: config.trustProxy,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+
+  /**
+   * Answers every plain HTTP request; WebSocket upgrades never reach it (Hocuspocus handles them).
+   */
+  async function handleHttp(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const path = new URL(request.url ?? '/', 'http://localhost').pathname;
+    if (path === '/health' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const body: HealthBody = {
+        status: 'ok',
+        service: 'knitpad-sync',
+        uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
+      };
+      sendJson(response, 200, body);
+      return;
+    }
+    if (await authRoutes(request, response)) return;
+    if (path === DEV_TOKEN_PATH && config.devAuth) {
+      await handleDevToken(request, response, {
+        secret: config.jwtSecret,
+        allowedOrigins: config.allowedOrigins,
+      });
+      return;
+    }
+    // The outbox shows emails and their links: only when mail goes nowhere else (never in
+    // production, config.ts), and only to clients that can reach this port.
+    if (path === OUTBOX_PATH && outbox !== null) {
+      sendJson(response, 200, { messages: outbox.messages() });
+      return;
+    }
+    sendJson(response, 404, { error: 'not_found' });
+  }
 
   const server = new Server({
     name: 'knitpad-sync',
@@ -79,7 +131,7 @@ export function createSyncServer(
     // index.ts owns signal handling so shutdown is logged and ordered.
     stopOnSignals: false,
     onRequest: async ({ request, response }) => {
-      await handleHttp(request, response, startedAt, config);
+      await handleHttp(request, response);
       // Hocuspocus convention: rejecting with no error stops later hooks and
       // the default "Welcome to Hocuspocus!" response, without logging an error.
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
@@ -101,13 +153,17 @@ export function createSyncServer(
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
       return Promise.reject();
     },
-    // Every connection must present a valid connect token for the document's workspace (D32).
-    // Viewers are read-only: Hocuspocus drops their document updates.
+    // Every connection must present a valid connect token (D32). Members get their role from the
+    // memberships table (D48); viewers are read-only, so Hocuspocus drops their document updates.
     onAuthenticate: async ({ token, documentName, connectionConfig, socketId }) => {
       try {
         const context: ConnectionContext = await authorizeConnection(
           { token, documentName },
           config.jwtSecret,
+          {
+            roleIn: (workspaceId, userId) => accounts.roleIn(workspaceId, userId),
+            devGrants: config.devAuth,
+          },
         );
         connectionConfig.readOnly = context.readOnly;
         logger.debug({ documentName, socketId, role: context.role }, 'connection authorized');
@@ -149,14 +205,31 @@ export function createSyncServer(
     ],
   });
 
+  // Expired sessions and links are refused on read; this only keeps the tables small.
+  const prune = (): void => {
+    accounts.pruneExpired().catch((error: unknown) => {
+      logger.error({ err: error }, 'pruning expired sessions failed');
+    });
+  };
+  let pruneTimer: ReturnType<typeof setInterval> | undefined;
+
   return {
+    accounts,
     async start() {
       await server.listen();
+      prune();
+      pruneTimer = setInterval(prune, PRUNE_INTERVAL_MS);
+      pruneTimer.unref();
       return { port: server.address.port };
     },
     stop() {
-      // destroy() flushes the debounced stores before the store closes.
-      stopped ??= server.destroy().then(() => store.close());
+      clearInterval(pruneTimer);
+      // destroy() flushes the debounced stores before the stores close.
+      stopped ??= server
+        .destroy()
+        .then(() => accounts.idle())
+        .then(() => Promise.all([store.close(), db.close()]))
+        .then(() => undefined);
       return stopped;
     },
   };

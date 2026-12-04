@@ -3,20 +3,27 @@ import { errors, jwtVerify, SignJWT } from 'jose';
 import { z } from 'zod';
 
 /**
- * Connect tokens (D14, D32): short-lived HS256 JWTs a client presents when it opens a document.
- * Until accounts exist (M4) a token carries its own grant: one workspace (`ws`) and a role. M4
- * looks members' roles up in the database and keeps `ws`/`role` claims for share-link guests.
+ * Connect tokens (D14, D32, D48): short-lived HS256 JWTs a client presents when it opens a
+ * document. Two shapes:
+ * - an account token (`/auth/token`): `sub` and `name` only; the server looks the role up in the
+ *   workspace's memberships on every connect;
+ * - a grant token, which carries its own grant, one workspace (`ws`) and a `role`: from
+ *   `/dev/token` (honoured only with DEV_AUTH) and, from M4's sharing PR, share links.
  */
 export const CONNECT_TOKEN_MAX_AGE_SECONDS = 15 * 60;
 const ALGORITHM = 'HS256';
 const CLOCK_TOLERANCE_SECONDS = 5;
 
-const ClaimsSchema = z.object({
-  sub: z.string().min(1).max(128),
-  name: z.string().max(80).optional(),
-  ws: z.string().refine(isValidId, 'ws must be a valid workspace id'),
-  role: z.enum(ROLES),
-});
+const ClaimsSchema = z
+  .object({
+    sub: z.string().min(1).max(128),
+    name: z.string().max(80).optional(),
+    ws: z.string().refine(isValidId, 'ws must be a valid workspace id').optional(),
+    role: z.enum(ROLES).optional(),
+  })
+  .refine((claims) => (claims.ws === undefined) === (claims.role === undefined), {
+    message: 'ws and role come together',
+  });
 
 export type ConnectClaims = z.infer<typeof ClaimsSchema>;
 

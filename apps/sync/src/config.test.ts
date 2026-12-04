@@ -65,4 +65,64 @@ describe('loadConfig', () => {
     expect(load).toThrow(/DATABASE_URL/);
     expect(load).not.toThrow(/secret/);
   });
+
+  it('defaults accounts to local URLs, the dev outbox and no Google (M4)', () => {
+    const config = loadConfig({ ...SECRET, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: ' ' });
+    expect(config.publicUrl).toBe('http://localhost:1234');
+    expect(config.appUrl).toBe('http://localhost:5173');
+    expect(config.mail).toEqual({ transport: 'outbox' });
+    // Empty values, as in a copied .env.example, count as unset.
+    expect(config.google).toBeNull();
+    expect(config.trustProxy).toBe(false);
+  });
+
+  it('takes Google only as a pair, and Resend only with a key and sender', () => {
+    expect(() => loadConfig({ ...SECRET, GOOGLE_CLIENT_ID: 'id' })).toThrow(/both be set/);
+    expect(
+      loadConfig({ ...SECRET, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }).google,
+    ).toEqual({ clientId: 'id', clientSecret: 'secret' });
+    expect(() => loadConfig({ ...SECRET, MAIL_TRANSPORT: 'resend' })).toThrow(/RESEND_API_KEY/);
+    expect(
+      loadConfig({
+        ...SECRET,
+        MAIL_TRANSPORT: 'resend',
+        RESEND_API_KEY: 're_x',
+        MAIL_FROM: 'knitpad <no-reply@mail.example.test>',
+      }).mail,
+    ).toEqual({
+      transport: 'resend',
+      apiKey: 're_x',
+      from: 'knitpad <no-reply@mail.example.test>',
+    });
+  });
+
+  it('keeps origins only, without paths or trailing slashes', () => {
+    const config = loadConfig({
+      ...SECRET,
+      SYNC_PUBLIC_URL: 'https://sync.example.test/',
+      APP_URL: 'https://app.example.test/some/path',
+    });
+    expect(config.publicUrl).toBe('https://sync.example.test');
+    expect(config.appUrl).toBe('https://app.example.test');
+  });
+
+  it('refuses the outbox and plain http in production', () => {
+    const production = {
+      ...SECRET,
+      NODE_ENV: 'production',
+      MAIL_TRANSPORT: 'resend',
+      RESEND_API_KEY: 're_x',
+      MAIL_FROM: 'f',
+      SYNC_PUBLIC_URL: 'https://sync.example.test',
+      APP_URL: 'https://app.example.test',
+    };
+    expect(loadConfig(production).mail.transport).toBe('resend');
+    expect(() => loadConfig({ ...production, MAIL_TRANSPORT: 'outbox' })).toThrow(/outbox/);
+    expect(() => loadConfig({ ...production, APP_URL: 'http://app.example.test' })).toThrow(
+      /APP_URL must be https/,
+    );
+    expect(() =>
+      loadConfig({ ...production, SYNC_PUBLIC_URL: 'http://sync.example.test' }),
+    ).toThrow(/SYNC_PUBLIC_URL must be https/);
+  });
 });

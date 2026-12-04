@@ -738,3 +738,74 @@ git push`; GitHub then marks the PR merged. Found on PR #1: Vercel's Hobby plan 
   - Accounts live on the sync server (`/auth/*`, ARCHITECTURE), which is hosted only in M8. In M4,
     Google sign-in uses a local redirect URI that Jagrat adds to the OAuth client; the production
     URI comes with the sync host in M8.
+
+## D48. Accounts and server workspaces: own routes on the sync server, no new dependencies (M4)
+
+- **Date:** 2026-12-04
+- **Context:** M4's first PR (D47): PLAN boxes 1 and 2. ARCHITECTURE open question 1 had three
+  parts left: an auth library or our own routes, the email sender, and where the routes live (on
+  the sync server, D47).
+- **Accounts (`apps/sync/src/accounts/`):**
+  - **Our own routes, no auth library.** better-auth would bring its own tables and cookies and
+    a second Postgres driver (we use postgres.js), for what is a small surface. The rules are plain
+    functions (`auth-service.ts`) tested without HTTP; `auth-routes.ts` is the HTTP layer.
+  - **Passwords:** argon2id built into Node (`crypto.argon2`, added in 24.7.0; the docs give it no
+    stability marker of its own, so the crypto module's Stable applies), at OWASP's minimum
+    (19 MiB, 2 passes, 1 lane, about 120 ms here), stored as PHC strings. 12 to 256 characters,
+    no composition rules. Sign-in checks a dummy hash for an unknown address, so it takes as long.
+  - **Sessions:** an opaque 256-bit token in an HttpOnly, SameSite=Lax cookie (`__Host-` and
+    Secure over https), for 30 days; only its SHA-256 is stored. `POST /auth/token` turns the
+    session into a 15-minute connect JWT carrying only `sub` and `name`.
+  - **Sign-up creates nothing until its link is used.** The sign-up is a pending row (address,
+    name, password hash) under the hash of its emailed link (24 hours, once); using the link creates
+    the user with that sign-up's password. Registering someone else's address first gains nothing
+    (pre-account takeover), and every stored user has a proven address. The answer is the same
+    whether or not the address has an account; an existing owner gets a "you already have an
+    account" email. Emails contain no text a stranger chose (no names).
+  - **Password reset:** a 1-hour, single-use link; the new password ends every session.
+  - **Google:** the OpenID Connect code flow with PKCE (S256), a `state` bound to the browser by a
+    signed 10-minute cookie (its key is derived with HKDF, so it can't pass as a connect token), and
+    a `nonce`. jose verifies the ID token against Google's keys (issuer, audience, expiry, RS256),
+    and the address must be verified. It links to the account with the same address, or creates
+    one without a password. No OIDC library: jose was already here, and the flow is short and
+    tested against locally generated keys. The callback is `/auth/google/callback` (PLAN said
+    `/auth/callback`), so another provider such as latchkey can have its own.
+  - **Mail:** Resend's HTTP API through `fetch`, no SDK. `MAIL_TRANSPORT=outbox` (the default)
+    keeps messages in memory at `GET /dev/outbox` for development and e2e; production refuses it.
+  - **CSRF and CORS:** every POST needs an `Origin` in ALLOWED_ORIGINS and a JSON content type;
+    CORS with credentials answers those origins only.
+  - **Rate limits** (in memory; one instance): sign-in 10 per address and 30 per client per 15
+    minutes; emails 5 per address and 10 per client per hour; link use 30 per client per 15 minutes.
+  - **One site:** the cookie is SameSite=Lax, so the web app and the sync server must be the same
+    site. Locally both are `localhost` (the e2e build now reaches its server as `localhost`, not
+    `127.0.0.1`). In M8 the sync host needs a name under jagratarora.com, not a `*.fly.dev` one.
+- **Workspaces:**
+  - `workspaces` and `memberships` tables. "Publish this local workspace" is `POST /workspaces`:
+    the id is registered with the user as owner (201; 200 if already a member; 409 if another
+    account has it). The client then syncs it and the CRDT merge uploads its local history.
+    Someone who learns a local workspace's id (from a URL) and publishes it first only blocks its
+    owner from publishing it under that id: the owner's client never connects to a workspace it
+    isn't a member of, so nothing leaks. Publishing a copy under a new id is left for later.
+  - `onAuthenticate` gives an account token the user's role from `memberships` on every connect.
+    A grant token (`ws` and `role`, from `/dev/token`) is honoured only with DEV_AUTH; share links
+    (M4's third PR) add their own check.
+  - **Web:** an account store (the last session is cached on the device, so a reload offline still
+    knows which workspaces sync) and a `SyncAccess` the sync client reconciles against: signing in,
+    publishing and signing out start or stop sync for open docs without a reload. Signed in,
+    presence shows the account's name. Sign-out waits for the server, since only it can end the
+    HttpOnly session. The status pill treats "nothing open syncs" as local-only.
+  - **E2E:** the sync and convergence specs keep dev grant tokens (they test sync, not sign-in).
+    `accounts.spec.ts` sets `knitpad:test-accounts` and runs the real rules end to end. The bundle
+    check now also fails if a production build contains `/dev/token`.
+- **Storage:** a small SQL layer (`apps/sync/src/db/`) with SQLite and Postgres versions of one
+  interface, and a migration runner (`schema_migrations`; an advisory lock on Postgres). The
+  document store keeps its own connection (D31). Timestamps are milliseconds; hashes are hex text.
+  One contract suite runs on both databases.
+- **Found on Neon (2026-12-04):** Neon ignores a `search_path` startup parameter on both endpoints,
+  and accepts `options=-c search_path=…` only on the direct one. The first Postgres run of the new
+  suite therefore created its tables in `public` of the Neon database instead of throwaway schemas;
+  they were dropped straight away (nothing else was there). `openPostgresDatabase` now sets the
+  schema through `options`, checks `current_schema()` and refuses to open if it differs, and the
+  suite uses the direct endpoint. Production uses `public`, which needs neither. The suite then
+  passed against Neon, 37 of 37, leaving nothing behind.
+- **No new dependencies.**

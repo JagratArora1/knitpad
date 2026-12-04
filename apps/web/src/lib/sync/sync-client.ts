@@ -2,7 +2,7 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/pro
 import { parseDocName } from '@knitpad/shared';
 import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
-import type { Identity } from './identity.ts';
+import type { SyncAccess } from './sync-access.ts';
 
 /** The shared socket's state. */
 export type SyncStatus = 'connecting' | 'connected' | 'disconnected';
@@ -10,6 +10,11 @@ export type SyncStatus = 'connecting' | 'connected' | 'disconnected';
 /** What the header's status pill shows (M3). */
 export interface SyncState {
   readonly connection: SyncStatus;
+  /**
+   * Open docs that are syncing (M4). Zero when every open doc is local-only (signed out, or a
+   * workspace that isn't published), so the pill describes this device instead of the socket.
+   */
+  readonly docs: number;
   /**
    * Local changes the server hasn't acknowledged, summed over the open docs: each provider's count
    * since it attached (Hocuspocus 4.x `unsyncedChanges`, D39). Edits stored before this page loaded
@@ -56,19 +61,20 @@ export interface SyncClient {
   readonly destroy: () => void;
 }
 
-/** Returns a connect token for a workspace (dev endpoint now, the session in M4). */
+/** Returns a connect token for a workspace (the account's, or a dev grant in e2e builds). */
 export type TokenGetter = (workspaceId: string) => Promise<string>;
 
 /**
  * One WebSocket for the whole app (Hocuspocus multiplexes documents over it) and one provider per
- * open document, attached by the LocalStore after IndexedDB has loaded the doc (ARCHITECTURE,
- * Connect, authenticate, sync). The socket opens on the first attach.
+ * open document that may sync, attached by the LocalStore after IndexedDB has loaded the doc
+ * (ARCHITECTURE, Connect, authenticate, sync). Which docs sync follows `access` (M4, D48): when it
+ * changes (sign-in, publish, sign-out), providers start or stop and presence updates, without a
+ * reload. The socket opens with the first provider.
  */
 export function createSyncClient(options: {
   url: string;
-  getToken: TokenGetter;
-  /** Shown to other people in the doc (presence). */
-  identity: Identity;
+  /** Which workspaces sync, with which token and presence identity. */
+  access: SyncAccess;
   /** Builds a provider on the shared socket (default: a real HocuspocusProvider). */
   createProvider?: (
     socket: () => HocuspocusProviderWebsocket,
@@ -76,16 +82,25 @@ export function createSyncClient(options: {
   ) => ProviderLike;
 }): SyncClient {
   const createProvider = options.createProvider ?? hocuspocusProvider;
+  const { access } = options;
+  /** Every open doc the LocalStore attached, whether or not it syncs right now. */
+  const open = new Map<string, { doc: Y.Doc; workspaceId: string }>();
   const providers = new Map<string, ProviderLike>();
   const awarenessListeners = new Set<() => void>();
   const awarenessChanged = (): void => {
     for (const listener of awarenessListeners) listener();
   };
   let socket: HocuspocusProviderWebsocket | null = null;
-  let state: SyncState = { connection: 'disconnected', unsynced: 0 };
+  let state: SyncState = { connection: 'disconnected', docs: 0, unsynced: 0 };
   const listeners = new Set<() => void>();
   const setState = (next: SyncState): void => {
-    if (next.connection === state.connection && next.unsynced === state.unsynced) return;
+    if (
+      next.connection === state.connection &&
+      next.docs === state.docs &&
+      next.unsynced === state.unsynced
+    ) {
+      return;
+    }
     state = next;
     for (const listener of listeners) listener();
   };
@@ -93,7 +108,7 @@ export function createSyncClient(options: {
   const recount = (): void => {
     let unsynced = 0;
     for (const provider of providers.values()) unsynced += provider.unsyncedChanges;
-    setState({ ...state, unsynced });
+    setState({ ...state, docs: providers.size, unsynced });
   };
 
   function sharedSocket(): HocuspocusProviderWebsocket {
@@ -106,6 +121,50 @@ export function createSyncClient(options: {
     return socket;
   }
 
+  let identity = access.identity();
+
+  function start(name: string, doc: Y.Doc, workspaceId: string): void {
+    const provider = createProvider(sharedSocket, {
+      name,
+      document: doc,
+      token: () => access.getToken(workspaceId),
+      onUnsyncedChanges: recount,
+    });
+    providers.set(name, provider);
+    provider.attach();
+    provider.setAwarenessField('user', identity);
+  }
+
+  function stop(name: string): void {
+    const provider = providers.get(name);
+    if (provider === undefined) return;
+    providers.delete(name);
+    provider.destroy();
+  }
+
+  /** Brings providers and presence in line with `access`. */
+  function reconcile(): void {
+    let changed = false;
+    for (const [name, entry] of open) {
+      const want = access.canSync(entry.workspaceId);
+      if (want && !providers.has(name)) {
+        start(name, entry.doc, entry.workspaceId);
+        changed = true;
+      } else if (!want && providers.has(name)) {
+        stop(name);
+        changed = true;
+      }
+    }
+    const next = access.identity();
+    if (next !== identity) {
+      identity = next;
+      for (const provider of providers.values()) provider.setAwarenessField('user', identity);
+    }
+    if (changed) awarenessChanged();
+    recount();
+  }
+  const unsubscribe = access.subscribe(reconcile);
+
   // Back online: connect now instead of waiting out the provider's backoff, which grows to 30 s
   // while the network is down (D45). `connect()` cancels the pending retry and tries at once.
   const reconnectNow = (): void => {
@@ -117,21 +176,16 @@ export function createSyncClient(options: {
     attach: (name, doc) => {
       const parsed = parseDocName(name);
       if (parsed === null) throw new Error(`not a syncable doc name: ${JSON.stringify(name)}`);
-      const provider = createProvider(sharedSocket, {
-        name,
-        document: doc,
-        token: () => options.getToken(parsed.workspaceId),
-        onUnsyncedChanges: recount,
-      });
-      providers.set(name, provider);
-      provider.attach();
-      provider.setAwarenessField('user', options.identity);
-      awarenessChanged();
-      recount();
+      const entry = { doc, workspaceId: parsed.workspaceId };
+      open.set(name, entry);
+      reconcile();
       return () => {
-        if (providers.get(name) === provider) providers.delete(name);
-        provider.destroy();
-        awarenessChanged();
+        if (open.get(name) !== entry) return;
+        open.delete(name);
+        if (providers.has(name)) {
+          stop(name);
+          awarenessChanged();
+        }
         recount();
       };
     },
@@ -150,10 +204,13 @@ export function createSyncClient(options: {
       getSnapshot: () => state,
     },
     destroy: () => {
+      unsubscribe();
       globalThis.removeEventListener('online', reconnectNow);
+      for (const name of [...providers.keys()]) stop(name);
+      open.clear();
       socket?.destroy();
       socket = null;
-      setStatus('disconnected');
+      setState({ connection: 'disconnected', docs: 0, unsynced: 0 });
     },
   };
 }

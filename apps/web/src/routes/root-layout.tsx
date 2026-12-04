@@ -1,5 +1,6 @@
 import { Link, Outlet, useRouteContext } from '@tanstack/react-router';
 import { LogoMark } from '../components/logo-mark.tsx';
+import { AccountMenu } from '../features/account/account-menu.tsx';
 import { OnlineStatus } from '../features/pwa/online-status.tsx';
 import { StorageWarning } from '../features/pwa/storage-warning.tsx';
 import { LocalStoreProvider } from '../lib/local-store/index.ts';
@@ -27,6 +28,7 @@ export function RootLayout() {
               </Link>
             </nav>
             <OnlineStatus sync={sync?.status ?? null} />
+            <AccountMenu />
           </div>
         </header>
         <StorageWarning health={storageHealth} />

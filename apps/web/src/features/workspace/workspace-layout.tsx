@@ -5,6 +5,7 @@ import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
 import { workspaceDocName } from './default-workspace.ts';
 import { useWorkspaceEntries } from './use-workspace-entries.ts';
+import { WorkspaceSync } from './workspace-sync.tsx';
 
 export const DEFAULT_WORKSPACE_NAME = 'My notes';
 
@@ -87,6 +88,7 @@ export function WorkspaceLayout() {
             </ul>
           </nav>
         )}
+        <WorkspaceSync workspaceId={workspaceId} />
       </aside>
       <div className="kp-note-panel min-w-0">
         <Outlet />

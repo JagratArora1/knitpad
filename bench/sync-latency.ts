@@ -13,6 +13,7 @@ import { HocuspocusProvider } from '@hocuspocus/provider';
 import * as Y from 'yjs';
 import { issueConnectToken } from '../apps/sync/src/auth/connect-token.ts';
 import { loadConfig } from '../apps/sync/src/config.ts';
+import { openDatabase } from '../apps/sync/src/db/open-database.ts';
 import { createLogger } from '../apps/sync/src/logger.ts';
 import { createSyncServer } from '../apps/sync/src/server.ts';
 import { createSqliteStore } from '../apps/sync/src/store/sqlite-store.ts';
@@ -51,8 +52,13 @@ const config = loadConfig({
   SYNC_PORT: '0',
   LOG_LEVEL: 'silent',
   JWT_SECRET: SECRET,
+  // The clients use grant tokens for one workspace, which only DEV_AUTH honours (D48).
+  DEV_AUTH: 'true',
 });
-const server = createSyncServer(config, createLogger(config), createSqliteStore(':memory:'));
+const server = createSyncServer(config, createLogger(config), {
+  store: createSqliteStore(':memory:'),
+  db: await openDatabase({ kind: 'sqlite', path: ':memory:' }),
+});
 const { port } = await server.start();
 const url = `ws://127.0.0.1:${String(port)}`;
 const token = (sub: string) => issueConnectToken({ sub, ws: WORKSPACE, role: 'editor' }, SECRET);

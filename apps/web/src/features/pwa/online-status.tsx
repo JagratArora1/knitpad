@@ -3,7 +3,7 @@ import type { SyncState, SyncStatusSource } from '../../lib/sync/sync-client.ts'
 import { statusLabel } from './status-label.ts';
 import { useOnlineStatus } from './use-online-status.ts';
 
-const DISCONNECTED_STATE: SyncState = { connection: 'disconnected', unsynced: 0 };
+const DISCONNECTED_STATE: SyncState = { connection: 'disconnected', docs: 0, unsynced: 0 };
 const DISCONNECTED: SyncStatusSource = {
   subscribe: () => () => undefined,
   getSnapshot: () => DISCONNECTED_STATE,

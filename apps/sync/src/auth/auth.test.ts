@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SyncServer } from '../server.ts';
 import { TEST_JWT_SECRET } from '../test/secrets.ts';
 import { connect, flushed, startServer, tokenFor } from '../test/harness.ts';
-import { authorizeConnection, AccessDenied } from './authorize.ts';
+import { authorizeConnection, AccessDenied, type AccessRules } from './authorize.ts';
 import {
   CONNECT_TOKEN_MAX_AGE_SECONDS,
   issueConnectToken,
@@ -14,6 +14,9 @@ import {
 const WORKSPACE = 'workspace-01';
 const DOC = `ws/${WORKSPACE}/note/note-0001`;
 const key = new TextEncoder().encode(TEST_JWT_SECRET);
+
+/** Development rules: grant tokens honoured, nobody is a member of anything. */
+const DEV: AccessRules = { roleIn: () => Promise.resolve(null), devGrants: true };
 
 async function reason(promise: Promise<unknown>): Promise<string> {
   try {
@@ -112,15 +115,17 @@ describe('connect tokens', () => {
 });
 
 describe('authorizeConnection', () => {
-  it('lets a token into its own workspace, read-only for viewers', async () => {
+  it('lets a grant token into its own workspace, read-only for viewers', async () => {
     const editor = await authorizeConnection(
       { token: await tokenFor(WORKSPACE, 'editor'), documentName: DOC },
       TEST_JWT_SECRET,
+      DEV,
     );
     expect(editor).toMatchObject({ userId: 'user-1', role: 'editor', readOnly: false });
     const viewer = await authorizeConnection(
       { token: await tokenFor(WORKSPACE, 'viewer'), documentName: DOC },
       TEST_JWT_SECRET,
+      DEV,
     );
     expect(viewer.readOnly).toBe(true);
   });
@@ -128,16 +133,80 @@ describe('authorizeConnection', () => {
   it('refuses a malformed document name and another workspace', async () => {
     const token = await tokenFor(WORKSPACE, 'owner');
     expect(
-      await reason(authorizeConnection({ token, documentName: '../etc/passwd' }, TEST_JWT_SECRET)),
+      await reason(
+        authorizeConnection({ token, documentName: '../etc/passwd' }, TEST_JWT_SECRET, DEV),
+      ),
     ).toBe('bad-document-name');
     expect(
       await reason(
         authorizeConnection(
           { token, documentName: 'ws/other-workspace/note/note-0001' },
           TEST_JWT_SECRET,
+          DEV,
         ),
       ),
     ).toBe('no-access');
+  });
+
+  it('refuses grant tokens unless development grants are on (production)', async () => {
+    const token = await tokenFor(WORKSPACE, 'owner');
+    const production: AccessRules = { ...DEV, devGrants: false };
+    expect(
+      await reason(authorizeConnection({ token, documentName: DOC }, TEST_JWT_SECRET, production)),
+    ).toBe('no-access');
+  });
+
+  it("gives an account token the user's role from the workspace's memberships", async () => {
+    const roles: Record<string, 'owner' | 'viewer'> = {
+      [`${WORKSPACE}/ada`]: 'owner',
+      [`${WORKSPACE}/bo`]: 'viewer',
+    };
+    const members: AccessRules = {
+      roleIn: (workspaceId, userId) => Promise.resolve(roles[`${workspaceId}/${userId}`] ?? null),
+      devGrants: false,
+    };
+    const tokenOf = (sub: string) => issueConnectToken({ sub, name: sub }, TEST_JWT_SECRET);
+    const ada = await authorizeConnection(
+      { token: await tokenOf('ada'), documentName: DOC },
+      TEST_JWT_SECRET,
+      members,
+    );
+    expect(ada).toEqual({
+      userId: 'ada',
+      name: 'ada',
+      workspaceId: WORKSPACE,
+      role: 'owner',
+      readOnly: false,
+    });
+    const bo = await authorizeConnection(
+      { token: await tokenOf('bo'), documentName: DOC },
+      TEST_JWT_SECRET,
+      members,
+    );
+    expect(bo).toMatchObject({ role: 'viewer', readOnly: true });
+    // Not a member: refused, whatever the token says about itself.
+    expect(
+      await reason(
+        authorizeConnection(
+          { token: await tokenOf('cy'), documentName: DOC },
+          TEST_JWT_SECRET,
+          members,
+        ),
+      ),
+    ).toBe('no-access');
+  });
+
+  it('refuses a token with a workspace but no role, or a role but no workspace', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    for (const claims of [{ ws: WORKSPACE }, { role: 'owner' }]) {
+      const token = await new SignJWT(claims)
+        .setProtectedHeader({ alg: 'HS256' })
+        .setSubject('u')
+        .setIssuedAt(now)
+        .setExpirationTime(now + 60)
+        .sign(key);
+      expect(await reason(verifyConnectToken(token, TEST_JWT_SECRET))).toBe('bad-claims');
+    }
   });
 });
 

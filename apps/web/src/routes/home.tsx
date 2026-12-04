@@ -1,4 +1,6 @@
 import { Link, useLoaderData } from '@tanstack/react-router';
+import { useAccount } from '../features/account/use-account.ts';
+import { SyncedWorkspaces } from '../features/workspace/synced-workspaces.tsx';
 
 const FEATURES = [
   {
@@ -23,6 +25,7 @@ const FEATURES = [
 
 export function HomePage() {
   const { workspaceId } = useLoaderData({ from: '/' });
+  const { state } = useAccount();
   return (
     <div className="space-y-16 sm:space-y-24">
       <section
@@ -65,33 +68,53 @@ export function HomePage() {
           </div>
           <div className="space-y-1 text-sm text-muted">
             <p>In development: notes work in this browser, online or offline.</p>
-            {/* No sync server is deployed yet (M8), so every build is local-only; M2 replaces
-                this line with the live connection status. */}
-            <p>Sync isn&apos;t available yet. This build runs local-only, in your browser.</p>
+            {/* Production has no sync server until M8, so it is local-only and has no accounts. */}
+            {state === null ? (
+              <p>Sync isn&apos;t available yet. This build runs local-only, in your browser.</p>
+            ) : state.user === null ? (
+              <p>
+                <Link
+                  to="/sign-in"
+                  search={{}}
+                  className="font-medium text-accent-strong underline-offset-4 hover:underline"
+                >
+                  Sign in
+                </Link>{' '}
+                to sync your workspaces across devices.
+              </p>
+            ) : (
+              <p>Signed in as {state.user.name}. Published workspaces sync across your devices.</p>
+            )}
           </div>
         </div>
         <KnitIllustration />
       </section>
+
+      <SyncedWorkspaces currentId={workspaceId} />
 
       <section aria-labelledby="features-title" className="space-y-6">
         <h2 id="features-title" className="sr-only">
           What knitpad does
         </h2>
         <ul className="grid gap-4 sm:grid-cols-3">
-          {FEATURES.map((feature) => (
-            <li
-              key={feature.title}
-              className="kp-enter rounded-2xl border border-line bg-surface/80 p-6 shadow-soft backdrop-blur"
-            >
-              <p
-                className={`text-xs font-semibold uppercase tracking-wider ${feature.ready ? 'text-success' : 'text-muted'}`}
+          {FEATURES.map((feature) => {
+            // A build with a sync server (state !== null) has sync and accounts working.
+            const ready = feature.ready || state !== null;
+            return (
+              <li
+                key={feature.title}
+                className="kp-enter rounded-2xl border border-line bg-surface/80 p-6 shadow-soft backdrop-blur"
               >
-                {feature.status}
-              </p>
-              <h3 className="mt-3 text-lg font-semibold tracking-tight">{feature.title}</h3>
-              <p className="mt-2 leading-relaxed text-muted">{feature.text}</p>
-            </li>
-          ))}
+                <p
+                  className={`text-xs font-semibold uppercase tracking-wider ${ready ? 'text-success' : 'text-muted'}`}
+                >
+                  {feature.ready || state === null ? feature.status : 'Working with sync'}
+                </p>
+                <h3 className="mt-3 text-lg font-semibold tracking-tight">{feature.title}</h3>
+                <p className="mt-2 leading-relaxed text-muted">{feature.text}</p>
+              </li>
+            );
+          })}
         </ul>
       </section>
     </div>

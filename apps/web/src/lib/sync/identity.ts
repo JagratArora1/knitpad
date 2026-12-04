@@ -1,6 +1,6 @@
 import { localUserId } from './dev-token.ts';
 
-/** Who this browser is to other people in a note (until accounts, M4). */
+/** Who this browser is to other people in a note: the account when signed in (M4), else local. */
 export interface Identity {
   id: string;
   name: string;
@@ -48,6 +48,13 @@ export function randomIdentity(id: string, random: () => number = Math.random): 
     name: `${pick(ADJECTIVES, n(ADJECTIVES.length))} ${pick(ANIMALS, n(ANIMALS.length))}`,
     color: pick(PRESENCE_COLORS, n(PRESENCE_COLORS.length)),
   };
+}
+
+/** A signed-in person: their account's id and name, and a colour that always follows the id. */
+export function accountIdentity(user: { id: string; name: string }): Identity {
+  let hash = 0;
+  for (let i = 0; i < user.id.length; i += 1) hash = (hash * 31 + user.id.charCodeAt(i)) >>> 0;
+  return { id: user.id, name: user.name.slice(0, 80), color: pick(PRESENCE_COLORS, hash) };
 }
 
 function isIdentity(value: unknown): value is Identity {

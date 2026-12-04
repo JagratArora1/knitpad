@@ -36,19 +36,20 @@ flowchart LR
   SW -. "serves app shell offline" .-> UI
 ```
 
-| Component                     | Lives in                                                       | Responsibility                                                                                                                                                                                         |
-| ----------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| App shell and routes **(M0)** | `apps/web/src/router.tsx`, `routes/`                           | TanStack Router tree, layout, skip link, not-found page.                                                                                                                                               |
-| Local store **(M1)**          | `apps/web/src/lib/local-store/`                                | Open a Y.Doc by name, attach y-indexeddb, expose `whenSynced`, destroy on close. Hides y-indexeddb behind an interface (D8).                                                                           |
-| Note editor **(M1)**          | `apps/web/src/features/editor/`                                | TipTap bound to `NOTE_FIELDS.content` via Collaboration; caret and presence from M2; `KeepRemoteBlocks` (D43).                                                                                         |
-| Workspace index **(M1)**      | `apps/web/src/features/workspace/`                             | The workspace Y.Doc listing notes and boards for the sidebar.                                                                                                                                          |
-| Sync client **(M2)**          | `apps/web/src/lib/sync/`                                       | One `HocuspocusProviderWebsocket` shared by all open docs; a `HocuspocusProvider` per doc; token refresh; connection status and unsynced-change count (M3, D39); reconnects at once on `online` (D45). |
-| Board **(M4)**                | `apps/web/src/features/board/`, `packages/shared/src/board.ts` | Pure board operations over Y.Doc (shared, unit- and property-tested) plus the UI.                                                                                                                      |
-| History **(M5)**              | `apps/web/src/features/history/`, `apps/sync/src/versions/`    | Snapshots, preview and restore.                                                                                                                                                                        |
-| Search **(M6)**               | `apps/web/src/features/search/`                                | Web Worker that embeds text chunks on-device and ranks by cosine similarity.                                                                                                                           |
-| Shared package **(M0)**       | `packages/shared/src/`                                         | Doc naming (`ws/<workspaceId>/<kind>/<docId>`), roles and actions, Y.Doc field names, plain-data types. Isomorphic: no DOM or Node types.                                                              |
-| Sync server **(M0 stub)**     | `apps/sync/src/`                                               | `config.ts` (zod env), `logger.ts` (pino), `server.ts` (Hocuspocus + `/health`), `index.ts` (entry, signals). M2 adds `auth/`, `store/`; M4 `accounts/`, `shares/`; M5 `versions/`.                    |
-| End-to-end tests **(M0)**     | `e2e/`                                                         | Playwright: starts the sync server and the production web build. M3 adds multi-context offline convergence.                                                                                            |
+| Component                     | Lives in                                                       | Responsibility                                                                                                                                                                                             |
+| ----------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App shell and routes **(M0)** | `apps/web/src/router.tsx`, `routes/`                           | TanStack Router tree, layout, skip link, not-found page.                                                                                                                                                   |
+| Local store **(M1)**          | `apps/web/src/lib/local-store/`                                | Open a Y.Doc by name, attach y-indexeddb, expose `whenSynced`, destroy on close. Hides y-indexeddb behind an interface (D8).                                                                               |
+| Note editor **(M1)**          | `apps/web/src/features/editor/`                                | TipTap bound to `NOTE_FIELDS.content` via Collaboration; caret and presence from M2; `KeepRemoteBlocks` (D43).                                                                                             |
+| Workspace index **(M1)**      | `apps/web/src/features/workspace/`                             | The workspace Y.Doc listing notes and boards for the sidebar.                                                                                                                                              |
+| Sync client **(M2)**          | `apps/web/src/lib/sync/`                                       | One `HocuspocusProviderWebsocket` shared by all open docs; a `HocuspocusProvider` per doc; token refresh; connection status and unsynced-change count (M3, D39); reconnects at once on `online` (D45).     |
+| Board **(M4)**                | `apps/web/src/features/board/`, `packages/shared/src/board.ts` | Pure board operations over Y.Doc (shared, unit- and property-tested) plus the UI.                                                                                                                          |
+| History **(M5)**              | `apps/web/src/features/history/`, `apps/sync/src/versions/`    | Snapshots, preview and restore.                                                                                                                                                                            |
+| Search **(M6)**               | `apps/web/src/features/search/`                                | Web Worker that embeds text chunks on-device and ranks by cosine similarity.                                                                                                                               |
+| Shared package **(M0)**       | `packages/shared/src/`                                         | Doc naming (`ws/<workspaceId>/<kind>/<docId>`), roles and actions, Y.Doc field names, plain-data types. Isomorphic: no DOM or Node types.                                                                  |
+| Sync server **(M0–M4)**       | `apps/sync/src/`                                               | `config.ts` (zod env), `logger.ts` (pino), `server.ts` (Hocuspocus + HTTP routes), `index.ts` (entry, signals); `auth/` and `store/` (M2); `accounts/` and `db/` (M4, D48). Later: `shares/`, `versions/`. |
+| Accounts **(M4)**             | `apps/sync/src/accounts/`, `apps/web/src/lib/account/`         | Sign-up, sign-in, Google, sessions, publishing workspaces (D48); the web app's account store and the `SyncAccess` that decides which open docs sync.                                                       |
+| End-to-end tests **(M0)**     | `e2e/`                                                         | Playwright: starts the sync server and the production web build. M3 adds multi-context offline convergence.                                                                                                |
 
 ## Data model
 
@@ -74,26 +75,37 @@ one write to `columnId` and `position`, so concurrent moves converge to one plac
 `columnId` no longer exists (column deleted concurrently with a move into it) is shown in the first
 column and flagged, rather than dropped.
 
-### Server tables (M2–M5, SQLite)
+### Server tables (M2–M5; SQLite in development, Postgres in production)
 
 ```sql
--- M2
+-- M2 (created by the document store, D31)
 CREATE TABLE documents (name TEXT PRIMARY KEY, state BLOB NOT NULL, updated_at INTEGER NOT NULL);
--- M4
-CREATE TABLE users (id TEXT PRIMARY KEY, provider TEXT NOT NULL, provider_sub TEXT NOT NULL,
-                    display_name TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE (provider, provider_sub));
-CREATE TABLE workspaces (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id), created_at INTEGER NOT NULL);
-CREATE TABLE memberships (workspace_id TEXT NOT NULL REFERENCES workspaces(id), user_id TEXT NOT NULL REFERENCES users(id),
-                          role TEXT NOT NULL CHECK (role IN ('owner','editor','viewer')), PRIMARY KEY (workspace_id, user_id));
+-- M4, migration 1 (apps/sync/src/db/migrations.ts, D48). Times are ms; *_hash columns hold SHA-256 hex.
+CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL,
+                    password_hash TEXT, created_at INTEGER NOT NULL);           -- every user is verified
+CREATE TABLE oauth_accounts (provider TEXT, subject TEXT, user_id TEXT NOT NULL REFERENCES users,
+                             created_at INTEGER NOT NULL, PRIMARY KEY (provider, subject));
+CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users,
+                       created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE pending_signups (token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, display_name TEXT NOT NULL,
+                              password_hash TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE password_resets (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users,
+                              created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE workspaces (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users, created_at INTEGER NOT NULL);
+CREATE TABLE memberships (workspace_id TEXT NOT NULL REFERENCES workspaces, user_id TEXT NOT NULL REFERENCES users,
+                          role TEXT NOT NULL CHECK (role IN ('owner','editor','viewer')), created_at INTEGER NOT NULL,
+                          PRIMARY KEY (workspace_id, user_id));
+-- M4, sharing (proposal)
 CREATE TABLE share_links (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id),
-                          token_hash BLOB NOT NULL UNIQUE, permission TEXT NOT NULL CHECK (permission IN ('view','edit')),
+                          token_hash TEXT NOT NULL UNIQUE, permission TEXT NOT NULL CHECK (permission IN ('view','edit')),
                           created_by TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER, revoked_at INTEGER);
--- M5
+-- M5 (proposal)
 CREATE TABLE versions (id TEXT PRIMARY KEY, doc_name TEXT NOT NULL, created_at INTEGER NOT NULL,
                        created_by TEXT, label TEXT, state BLOB NOT NULL);
 ```
 
-This schema is a starting proposal; adjust it in the milestone that implements it and record the change.
+Indexes, `ON DELETE CASCADE` and the Postgres types (BIGINT for times) are in the migration. The
+proposals are adjusted in the milestone that implements them, with the change recorded.
 
 ### Permissions (M0 model, enforced from M2/M4)
 
@@ -115,11 +127,18 @@ provider: the CRDT merge uploads the local history.
   share one socket (`HocuspocusProviderWebsocket`).
 - **Awareness (M2):** `y-protocols/awareness` carries ephemeral presence: `{ user: { id, name, color }, cursor }`.
   Never persisted. The caret extension renders remote selections.
-- **Auth (M2):** the provider sends a token (string or async getter) on connect; `onAuthenticate` verifies it.
-  Claims (proposal): `sub` (user id), `name`, `exp` (≤ 15 minutes), and for share-link guests `ws` and `role`.
-- **HTTP (M0):** `GET /health` returns `200 {"status":"ok","service":"knitpad-sync","uptimeSeconds":n}`,
-  `Cache-Control: no-store`. Every other plain HTTP path returns `404 {"error":"not_found"}`.
-  M4 adds `/auth/*` and `/shares/*` routes.
+- **Auth (M2, M4):** the provider sends a token (an async getter) on connect; `onAuthenticate` verifies it
+  (HS256, `exp` at most 15 minutes after `iat`). An **account token** (`POST /auth/token`) carries `sub` and
+  `name`; the role comes from `memberships` on every connect. A **grant token** names its own `ws` and
+  `role`: from `/dev/token` (honoured only with DEV_AUTH) and, later in M4, share links (D32, D48).
+- **HTTP (M0, M4):** `GET /health` returns `200 {"status":"ok","service":"knitpad-sync","uptimeSeconds":n}`,
+  `Cache-Control: no-store`. The account routes (D48), JSON in and out, CORS with credentials for
+  ALLOWED_ORIGINS, every POST from an allowed `Origin` with a JSON body: `GET /auth/session`;
+  `POST /auth/sign-up`, `/auth/verify-email`, `/auth/sign-in`, `/auth/sign-out`,
+  `/auth/password-reset/request`, `/auth/password-reset/confirm`, `/auth/token`; `GET /auth/google/start`
+  and `/auth/google/callback` (browser navigations); `POST /workspaces` (publish). Development only:
+  `POST /dev/token` (DEV_AUTH) and `GET /dev/outbox` (MAIL_TRANSPORT=outbox). Every other path returns
+  `404 {"error":"not_found"}`. Share-link routes come later in M4.
 
 ## Key flows
 
@@ -221,6 +240,28 @@ sequenceDiagram
 - **The pill's count.** "Offline, N changes not synced" counts Yjs updates (about one per
   keystroke) since the note was opened, not edits a person would count (D39).
 
+### Sign up, publish, sync on another device (M4)
+
+```mermaid
+sequenceDiagram
+  participant A as Device A (browser)
+  participant S as Sync server
+  participant M as Mail (Resend)
+  participant B as Device B (browser)
+  A->>S: POST /auth/sign-up {email, password, name}
+  S->>S: hash password (argon2id); store a pending sign-up under the link's SHA-256
+  S-->>A: 202 (the same answer if the address already has an account)
+  S->>M: confirmation link (APP_URL/verify-email?token=…)
+  A->>S: POST /auth/verify-email {token}
+  S-->>A: user created, session cookie (HttpOnly, SameSite=Lax)
+  A->>S: POST /workspaces {id of this device's workspace}
+  S-->>A: 201 owner; the account store adds it, the sync client starts its open docs
+  A->>S: POST /auth/token, then WebSocket auth with it: role from memberships
+  Note over A,S: The first sync uploads everything written while it was local.
+  B->>S: POST /auth/sign-in, GET /auth/session (lists the workspace)
+  B->>S: opens the workspace: token, role from memberships, sync step 1/2
+```
+
 ### Share link (M4)
 
 ```mermaid
@@ -244,18 +285,18 @@ like any other edit, other users see it, and the restoring user can undo it.
 
 ## Failure handling
 
-| Failure                                     | Behaviour                                                                                                                                                                                                              |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Network drops                               | Editing continues; IndexedDB persists. Status shows "Offline, N changes not synced" (D39). The client reconnects as soon as the browser reports it is online (D45), otherwise with the provider's backoff.             |
-| Sync server restarts                        | Clients reconnect and re-run sync step 1/2; nothing is lost because both sides keep full state. Pending debounced stores are flushed on graceful shutdown (`server.destroy()`).                                        |
-| Server crashes before a debounced store     | Up to `maxDebounce` (10 s) of server-side state may be missing, but every client that made those edits still has them and re-sends them on reconnect.                                                                  |
-| IndexedDB unavailable (private mode, quota) | Fall back to in-memory docs with a visible warning (M1). Request `navigator.storage.persist()` on first edit.                                                                                                          |
-| Tab closed mid-keystroke                    | IndexedDB writes each update asynchronously; an abrupt close or reload within milliseconds of the last keystroke can drop it. A pause before closing loses nothing. Once synced (M2), the server also holds the edits. |
-| Token expired mid-session                   | Provider token getter fetches a fresh token; on failure, show "Sign in to keep syncing" while local editing continues.                                                                                                 |
-| Viewer tries to write                       | Server drops the update (read-only connection). The UI also sets the editor non-editable.                                                                                                                              |
-| Corrupt or hostile update                   | Wrap `applyUpdate` on the server in try/catch, close that connection, log the doc name (never the payload). Cap message size with `websocketOptions.maxPayload` (M2).                                                  |
-| Column deleted while a card moves into it   | Card renders in the first column with a "recovered" marker (see Data model).                                                                                                                                           |
-| Divergent schema versions                   | `meta.schemaVersion` checked on open; older clients open newer docs read-only with an "update the app" banner (M5+).                                                                                                   |
+| Failure                                     | Behaviour                                                                                                                                                                                                                                          |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Network drops                               | Editing continues; IndexedDB persists. Status shows "Offline, N changes not synced" (D39). The client reconnects as soon as the browser reports it is online (D45), otherwise with the provider's backoff.                                         |
+| Sync server restarts                        | Clients reconnect and re-run sync step 1/2; nothing is lost because both sides keep full state. Pending debounced stores are flushed on graceful shutdown (`server.destroy()`).                                                                    |
+| Server crashes before a debounced store     | Up to `maxDebounce` (10 s) of server-side state may be missing, but every client that made those edits still has them and re-sends them on reconnect.                                                                                              |
+| IndexedDB unavailable (private mode, quota) | Fall back to in-memory docs with a visible warning (M1). Request `navigator.storage.persist()` on first edit.                                                                                                                                      |
+| Tab closed mid-keystroke                    | IndexedDB writes each update asynchronously; an abrupt close or reload within milliseconds of the last keystroke can drop it. A pause before closing loses nothing. Once synced (M2), the server also holds the edits.                             |
+| Token expired mid-session                   | The token getter fetches a fresh connect token. If the session is gone (signed out elsewhere, password reset), the app signs out on this device: its docs stop syncing, editing continues locally, and the sidebar offers "Sign in to sync" (D48). |
+| Viewer tries to write                       | Server drops the update (read-only connection). The UI also sets the editor non-editable.                                                                                                                                                          |
+| Corrupt or hostile update                   | Wrap `applyUpdate` on the server in try/catch, close that connection, log the doc name (never the payload). Cap message size with `websocketOptions.maxPayload` (M2).                                                                              |
+| Column deleted while a card moves into it   | Card renders in the first column with a "recovered" marker (see Data model).                                                                                                                                                                       |
+| Divergent schema versions                   | `meta.schemaVersion` checked on open; older clients open newer docs read-only with an "update the app" banner (M5+).                                                                                                                               |
 
 ## Security and threat model
 
@@ -264,6 +305,11 @@ internet client, a user with a view link, a malicious collaborator with edit rig
 
 - **Authentication (M2):** every WebSocket connection must present a valid JWT; there is no anonymous sync.
   Short expiry, HS256 secret from the environment, `alg` pinned on verify. Secrets never logged.
+- **Accounts (M4, D48):** passwords as argon2id hashes; sessions as opaque tokens in HttpOnly SameSite=Lax
+  cookies, stored hashed; sign-up links create the user only when used, so registering another person's
+  address first gains nothing; no route says whether an address has an account; reset links end every
+  session; Google with PKCE, state and nonce, the ID token verified with jose. POSTs need an allowed
+  `Origin` and a JSON body (no cross-site forms), and sign-in and email sending are rate-limited.
 - **Authorization (M2/M4):** checked server-side per document on connect, from the doc name's workspace id and
   the membership table. Viewer connections are read-only at the protocol level. Client-side checks are UX only.
 - **Share links (M4):** 256-bit random tokens, stored hashed, expiring and revocable; a link never grants owner.
@@ -339,6 +385,12 @@ base-uri 'self'; form-action 'self'; frame-ancestors 'none'`; `Referrer-Policy: 
   self-hosted model files). Inline styles are allowed because TipTap injects a `<style>` tag by default and
   the collaboration caret sets `style` attributes; inline scripts are not allowed.
 
+**One site for the web app and the sync server (D48).** The session cookie is SameSite=Lax, so the
+browser sends it on the app's requests to the sync server only if both are the same site. The sync host
+therefore needs a name under jagratarora.com (for example `sync.knitpad.jagratarora.com`), not a
+platform name such as `*.fly.dev`; its `SYNC_PUBLIC_URL` must be https, and Google's production redirect
+URI is that origin plus `/auth/google/callback`.
+
 **Environment.** `VITE_SYNC_URL` is deliberately **unset** in every Vercel environment, so the build is
 local-only and the start page says sync isn't available yet. When the sync server is live (M8), set
 `VITE_SYNC_URL=wss://<sync host>` for production in Vercel, add that origin to the CSP `connect-src`, and
@@ -347,10 +399,8 @@ change needs a new deploy.
 
 ## Open questions
 
-1. **Accounts: decided (D29).** Email and password plus "Continue with Google", chosen by Jagrat on
-   2026-12-01. Still to settle at M4 start: build on an auth library (better-auth, as in MeetAI) or our own
-   routes; the email sender for verification and password reset (a free tier, needs Jagrat's sign-up); and
-   where the auth endpoints are hosted (with the sync server, see question 5).
+1. **Accounts: decided (D29, D48).** Email and password plus "Continue with Google", chosen by Jagrat on
+   2026-12-01; our own routes on the sync server, argon2id built into Node, Resend for mail (D48).
 2. **Snapshot strategy (decide in M5).** Full encoded-state copies per version (simple, restore is easy,
    storage grows linearly) versus Yjs snapshots with `gc: false` (enables diffs, but the live doc grows
    forever). Leaning: full copies with retention (hourly for a day, daily for a month).

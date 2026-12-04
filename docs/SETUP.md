@@ -48,12 +48,16 @@ npm run check:all      # format, lint, typecheck, unit tests, build, Playwright:
 
 On Windows, after the Playwright tests pass, npm may print "Lifecycle script failed" as the test servers shut down. It's harmless: the exit code is 0.
 
+On Windows, run the tests from a path with an upper-case drive letter (`C:\…`). From `c:\…` (Git Bash's `cd /c/…` gives that), Vitest loads two copies of itself, and every web test that uses a jest-dom matcher fails with "Invalid Chai property". In Git Bash, `cd C:/Users/…` works.
+
 ## 4. Local configuration
 
 Run `cp .env.example .env`; the defaults work for local development.
 
-- **Sync server secret:** `JWT_SECRET` is the only one. Locally the default works. In production (M8) it's a long random value stored on the sync host, never in git.
+- **Sync server secret:** `JWT_SECRET` is required. Generate one with the command in `.env.example`. In production (M8) it's a long random value stored on the sync host, never in git.
 - **`VITE_SYNC_URL`:** stays unset on Vercel until the sync server is hosted (M8), so the web app runs in local-only mode.
+- **Accounts locally (M4):** with `VITE_SYNC_URL=ws://localhost:1234` and the sync server running (`npm run dev:sync`), sign up in the app. Account emails stay in the server's outbox: open http://localhost:1234/dev/outbox for the confirmation link. Set `MAIL_TRANSPORT=resend` (with `RESEND_API_KEY` and `MAIL_FROM`) to send real mail instead.
+- **Google sign-in locally:** set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and add `http://localhost:1234/auth/google/callback` to the OAuth client's authorised redirect URIs in Google Cloud. Production's URI comes with the sync host (M8).
 
 ## 5. Docker (only for M8)
 

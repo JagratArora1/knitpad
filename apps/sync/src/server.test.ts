@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from './config.ts';
+import { openDatabase } from './db/open-database.ts';
 import { createLogger } from './logger.ts';
 import { TEST_JWT_SECRET } from './test/secrets.ts';
 import { createSyncServer, type HealthBody, type SyncServer } from './server.ts';
@@ -17,7 +18,10 @@ describe('sync server', () => {
       LOG_LEVEL: 'silent',
       JWT_SECRET: TEST_JWT_SECRET,
     });
-    server = createSyncServer(config, createLogger(config), createSqliteStore(':memory:'));
+    server = createSyncServer(config, createLogger(config), {
+      store: createSqliteStore(':memory:'),
+      db: await openDatabase({ kind: 'sqlite', path: ':memory:' }),
+    });
     const { port } = await server.start();
     baseUrl = `http://127.0.0.1:${String(port)}`;
   });
@@ -45,7 +49,10 @@ describe('sync server', () => {
 
   it('stop() is idempotent', async () => {
     const config = loadConfig({ SYNC_PORT: '0', LOG_LEVEL: 'silent', JWT_SECRET: TEST_JWT_SECRET });
-    const other = createSyncServer(config, createLogger(config), createSqliteStore(':memory:'));
+    const other = createSyncServer(config, createLogger(config), {
+      store: createSqliteStore(':memory:'),
+      db: await openDatabase({ kind: 'sqlite', path: ':memory:' }),
+    });
     await other.start();
     await Promise.all([other.stop(), other.stop()]);
   });

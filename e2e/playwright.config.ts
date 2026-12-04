@@ -1,6 +1,13 @@
 import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { E2E_JWT_SECRET, SYNC_HTTP_URL, SYNC_PORT, WEB_URL } from './env.ts';
+import {
+  E2E_JWT_SECRET,
+  SYNC_BROWSER_WS_URL,
+  SYNC_HTTP_URL,
+  SYNC_PORT,
+  SYNC_PUBLIC_URL,
+  WEB_URL,
+} from './env.ts';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const isCI = Boolean(process.env.CI);
@@ -26,10 +33,15 @@ export default defineConfig({
         SYNC_PORT: String(SYNC_PORT),
         LOG_LEVEL: 'warn',
         JWT_SECRET: E2E_JWT_SECRET,
-        // The build under test fetches connect tokens from /dev/token (D33, D35).
+        // Specs about sync use grant tokens from /dev/token (D33, D48); the accounts spec signs up.
         DEV_AUTH: 'true',
         ALLOWED_ORIGINS: WEB_URL,
         SQLITE_PATH: ':memory:',
+        // Accounts (M4): emails stay in the server's outbox (GET /dev/outbox), and their links
+        // point at the build under test.
+        MAIL_TRANSPORT: 'outbox',
+        APP_URL: WEB_URL,
+        SYNC_PUBLIC_URL,
       },
       reuseExistingServer: !isCI,
       timeout: 30_000,
@@ -40,7 +52,7 @@ export default defineConfig({
       cwd: repoRoot,
       url: WEB_URL,
       // The build syncs through the e2e sync server, so collaboration specs run end to end.
-      env: { VITE_SYNC_URL: `ws://127.0.0.1:${String(SYNC_PORT)}`, KNITPAD_TEST_HOOK: '1' },
+      env: { VITE_SYNC_URL: SYNC_BROWSER_WS_URL, KNITPAD_TEST_HOOK: '1' },
       reuseExistingServer: !isCI,
       timeout: 180_000,
     },

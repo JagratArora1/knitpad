@@ -4,7 +4,8 @@
 without conflicts when it reconnects.**
 
 > Status: in development. Milestones M0 to M3 are complete: the offline editor, live collaboration and
-> the convergence proofs. Features below are **planned** unless marked as working. See
+> the convergence proofs. M4 is under way: accounts and synced workspaces work against a local sync
+> server. Features below are **planned** unless marked as working. See
 > [docs/PLAN.md](docs/PLAN.md).
 
 **Live:** <https://knitpad.jagratarora.com>: rich-text notes saved in your browser, usable offline as an
@@ -21,16 +22,16 @@ same document when they land, with no "conflict" dialog and no lost work.
 
 ## Key features
 
-| Feature                                                                                                   | Status                                               |
-| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                                    | Notes working (M1); boards planned (M4)              |
-| Fully usable offline: installable PWA with IndexedDB persistence                                          | Working (M1), tested offline in Playwright           |
-| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Working (M2, M3); proven by the tests below          |
-| Live collaboration with presence, cursors and avatars                                                     | Working (M2) with a local sync server; hosted in M8  |
-| Share links with view or edit permission, enforced on the server                                          | Planned (M4); permission model in M0                 |
-| Version history and snapshots with restore; per-user undo and redo                                        | Planned (M5)                                         |
-| On-device semantic search with WebGPU (transformers.js, WASM fallback); note text never leaves the device | Planned (M6, stretch)                                |
-| No account needed locally; an account only to sync or share                                               | Local use without an account works (M1); accounts M4 |
+| Feature                                                                                                   | Status                                                                                               |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                                    | Notes working (M1); boards planned (M4)                                                              |
+| Fully usable offline: installable PWA with IndexedDB persistence                                          | Working (M1), tested offline in Playwright                                                           |
+| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Working (M2, M3); proven by the tests below                                                          |
+| Live collaboration with presence, cursors and avatars                                                     | Working (M2) with a local sync server; hosted in M8                                                  |
+| Share links with view or edit permission, enforced on the server                                          | Planned (M4); permission model in M0                                                                 |
+| Version history and snapshots with restore; per-user undo and redo                                        | Planned (M5)                                                                                         |
+| On-device semantic search with WebGPU (transformers.js, WASM fallback); note text never leaves the device | Planned (M6, stretch)                                                                                |
+| No account needed locally; an account only to sync or share                                               | Working with a local sync server (M4): email and password, Google, publish a workspace; hosted in M8 |
 
 ## Architecture
 
@@ -145,6 +146,10 @@ What exists now (M0 to M3):
   - Catch-up after 2,000 missed edits: p50 108 ms, p95 218 ms ([D46](docs/DECISIONS.md)), on a busy
     machine.
   - Real-network numbers come with deployment (M7, M8).
+- **Accounts** (M4, [D48](docs/DECISIONS.md)): sign-up only creates the account when its emailed link
+  is used, sessions are HttpOnly cookies stored hashed, Google sign-in uses PKCE and a verified ID
+  token, and the server resolves every connection's role from workspace memberships. Tested on the
+  server (SQLite, and Postgres on Neon), in components, and end to end in Playwright.
 - **Security review on every pull request** by [codewarden](https://codewarden.jagratarora.com), an AI
   reviewer built by the same author.
 
