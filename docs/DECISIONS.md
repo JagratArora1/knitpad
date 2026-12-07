@@ -1004,6 +1004,8 @@ revoked`; other members' connections are untouched.
     repo (Hard rule 8).
   - **Deleting an account:** on request through that form for now; a delete button is added to
     PLAN M8.
+  - **Outcome:** with the link in Branding, Jagrat published the app; it is In production
+    (2026-12-07). It asks only for `openid email profile`, Google's non-sensitive scopes.
 - **Also:** the web Vitest project pins `VITE_SYNC_URL` to empty. SETUP.md has developers set it in
   the root `.env` to use accounts, and the app-shell tests, which read that file, expect no sync
   server; with it set, one failed locally.
