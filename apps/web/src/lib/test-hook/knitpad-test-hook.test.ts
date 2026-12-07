@@ -1,6 +1,7 @@
 import { NOTE_FIELDS } from '@knitpad/shared';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
+import { LOCAL_ORIGIN } from '../crdt/origins.ts';
 import { createLocalStore } from '../local-store/local-store.ts';
 import { memoryPersistence } from '../local-store/memory-persistence.ts';
 import { docWithClientId } from '../../test/yjs.ts';
@@ -57,5 +58,28 @@ describe('window.__knitpad test hook (D44)', () => {
     const hash = await hook.stateVectorHash(NAME);
     expect(hash).toMatch(/^[0-9a-f]{16}$/);
     await expect(hook.noteJson()).rejects.toThrow('no note is open');
+  });
+
+  it('forces a paragraph into the open note, in the live Y.Doc, with the local origin', async () => {
+    const store = createLocalStore(memoryPersistence());
+    const open = store.openDoc(NAME);
+    await open.whenSynced;
+    open.doc.getXmlFragment(NOTE_FIELDS.content).insert(0, [new Y.XmlElement('paragraph')]);
+    const origins: unknown[] = [];
+    open.doc.on('afterTransaction', (transaction: Y.Transaction) => {
+      origins.push(transaction.origin);
+    });
+
+    const hook = createTestHook({
+      localStore: store,
+      sync: null,
+      pathname: () => `/w/${WS}/n/${NOTE}`,
+    });
+    await hook.forceText('Forced');
+    expect(open.doc.getXmlFragment(NOTE_FIELDS.content).toJSON()).toBe(
+      '<paragraph></paragraph><paragraph>Forced</paragraph>',
+    );
+    expect(origins).toEqual([LOCAL_ORIGIN]);
+    await open.destroy();
   });
 });

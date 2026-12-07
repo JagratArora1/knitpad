@@ -927,3 +927,60 @@ revoked`; other members' connections are untouched.
   went nowhere. The `copies.txt` attachment added in D45 showed it: person A's own copy was empty,
   identical to B's. The convergence and sync-status specs now wait for the title to take focus,
   as the other specs already did.
+
+## D51. M4 acceptance: sharing end to end, the server's refusal read off the wire, and one Yjs on Windows
+
+- **Date:** 2026-12-07
+- **Context:** M4's fourth PR (D47): PLAN box 8 and the milestone's acceptance.
+- **The spec** (`e2e/tests/sharing.spec.ts`), in accounts mode with the real rules:
+  - The owner signs up, publishes the workspace of a note, and creates a view link and an edit
+    link in the share dialog.
+  - A view-link guest without an account sees "Shared with you, Can view". The editor is
+    `aria-readonly`, the title isn't editable, there is no toolbar, "New note" is disabled, and
+    typing changes nothing.
+  - An edit-link guest edits live with the owner; the viewer reads both, live.
+  - The owner revokes the view link. The viewer's device shows "Access ended" at once, and again
+    after a reload, with its copy still there and read-only. The edit link keeps working. Opened
+    on a new device, the revoked link says it expired or was revoked.
+  - Boards: the owner and an edit-link guest go offline and move one card to different columns.
+    Back online, both show it once, in the same column (Doing or Done, whichever move wins).
+- **The server half of "a viewer can't change the note":**
+  - The e2e-only hook (`window.__knitpad`, D44) gains `forceText`. It writes a paragraph straight
+    into the open note's Y.Doc, past the read-only editor, as a modified client could.
+  - Hocuspocus 4 answers every update with a SyncStatus message (type 8): 1 if it applied the
+    update, 0 if not, and always 0 on a read-only connection. The spec reads the viewer's
+    WebSocket frames (`e2e/tests/sync-frames.ts`) and waits for that 0 for the note. Only then does
+    it check that the owner's copy, and that of a device that joins later, lack the text. Waiting
+    for the server's answer replaces a fixed sleep.
+  - Checked by mutation: with the server's `readOnly` forced off, the spec fails at that wait.
+  - The provider ignores a 0 (only a 1 lowers its unsynced count), so a viewer's dropped change
+    would count as unsynced for good. Viewers write nothing (D50), so this doesn't arise.
+- **Found: on Windows, a build from `c:\…` bundled Yjs twice.** Two runs of the new spec failed
+  the same way: "New note" created nothing. The trace showed the click did arrive. The handler
+  threw Yjs's "Unexpected content type", and every page logged "Yjs was already imported".
+  - The served bundle held two copies of Yjs, though `node_modules` has one. Building with a
+    lowercase drive letter in the working directory reproduced it byte for byte; `C:\…` gave one
+    copy. The app's own files took the drive letter from the working directory, while
+    `@knitpad/shared`, reached through its workspace symlink, resolved to the native real path
+    (`C:\…`). Each side then imported its own Yjs, so `addDocEntry` put one copy's `Y.Map` into the
+    other copy's doc.
+  - Fix: `apps/web/vite.config.ts` sets `root` to the native real path of its folder. Builds from
+    `c:\…` and `C:\…` are now identical, with one Yjs, and 63 kB smaller than the broken one. Linux
+    (CI, Vercel) was never affected; the deployed site had one copy.
+  - How a lowercase path reached Playwright's build in those runs isn't pinned down: the same
+    command passed in other runs. With the fix, it no longer matters.
+  - Vitest's own Windows problem from `c:\…` (SETUP.md) is separate: its config doesn't use
+    `vite.config.ts`.
+- **Also found while investigating:** a click during a route's view transition (180 to 320 ms,
+  D28) is lost. Chromium hit-tests pointer events to the root element while one runs, and
+  `::view-transition { pointer-events: none }` doesn't change that (checked with real mouse
+  clicks). Playwright's hit-target check waits it out (no click lost in 25 tries), so the specs
+  are unaffected. A person clicking within about 300 ms of a route change can hit it; the
+  transitions stay (D28), and it is listed under failure handling in ARCHITECTURE.
+- **Local e2e runs use 2 workers** (`e2e/playwright.config.ts`; CI keeps Playwright's default).
+  With the two new multi-browser specs, the default of 4 workers starved this PC (57% CPU busy
+  before the run): 2 and then 3 of 16 specs timed out, and a run took 4.0 min. With 2 workers,
+  16 of 16 passed in 2.6 min.
+- **Shared e2e helpers:** `account-helpers.ts` (a device in accounts mode, sign-up with the
+  emailed confirmation, the dev outbox) and `sync-frames.ts`.
+- **No new dependencies.**

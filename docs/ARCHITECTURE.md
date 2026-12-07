@@ -285,6 +285,10 @@ sequenceDiagram
   G->>S: redeem again: refused, so the guest's device forgets the grant
 ```
 
+Tested end to end in `e2e/tests/sharing.spec.ts` (D51): view and edit links, a viewer refused by the
+server as well as the UI, live edits through an edit link, and a revoked link that ends access at
+once and can't be opened again.
+
 ### Restore a version (M5)
 
 Restore is a forward edit, never a rewind: the client loads the snapshot into a scratch Y.Doc, reads it
@@ -301,10 +305,11 @@ like any other edit, other users see it, and the restoring user can undo it.
 | IndexedDB unavailable (private mode, quota) | Fall back to in-memory docs with a visible warning (M1). Request `navigator.storage.persist()` on first edit.                                                                                                                                      |
 | Tab closed mid-keystroke                    | IndexedDB writes each update asynchronously; an abrupt close or reload within milliseconds of the last keystroke can drop it. A pause before closing loses nothing. Once synced (M2), the server also holds the edits.                             |
 | Token expired mid-session                   | The token getter fetches a fresh connect token. If the session is gone (signed out elsewhere, password reset), the app signs out on this device: its docs stop syncing, editing continues locally, and the sidebar offers "Sign in to sync" (D48). |
-| Viewer tries to write                       | Server drops the update (read-only connection). The UI also sets the editor non-editable.                                                                                                                                                          |
+| Viewer tries to write                       | Server drops the update (read-only connection) and answers it with SyncStatus 0. The UI also makes the editor and board read-only (D50). Checked end to end with a client that bypasses the UI (D51).                                              |
 | Corrupt or hostile update                   | Wrap `applyUpdate` on the server in try/catch, close that connection, log the doc name (never the payload). Cap message size with `websocketOptions.maxPayload` (M2).                                                                              |
 | Column deleted while a card moves into it   | Card renders in the first column with a "recovered" marker (see Data model).                                                                                                                                                                       |
 | Divergent schema versions                   | `meta.schemaVersion` checked on open; older clients open newer docs read-only with an "update the app" banner (M5+).                                                                                                                               |
+| Click during a route's view transition      | Lost: while one runs (up to 320 ms), Chromium sends pointer events to the root element (D51). A known limitation of keeping the transitions (D28); keyboard input is unaffected.                                                                   |
 
 ## Security and threat model
 

@@ -1,32 +1,36 @@
 # Status
 
-**Current milestone:** M4 (workspaces, kanban board, share links, permissions, accounts), in progress: PRs 1 and 2 of 4 merged (accounts, D48; board, D49); PR 3 (sharing, D50) open as #11 on branch `m4/sharing`; PLAN boxes 1 to 7 ticked on that branch.
+**Current milestone:** M4 ✅ on branch `m4/acceptance` (every PLAN box ticked); its last PR (acceptance, D51) is open, not merged. Next: M5 (version history, snapshots, undo).
 **Live:** https://knitpad.jagratarora.com, deployed by CI after every green push to `main`. Still local-only (no sync server until M8), so accounts and sharing aren't live there; boards are.
 **Workflow (D41, D47):** a branch and pull request per planned group of tasks; codewarden reviews each PR; merged by fast-forward when CI is green.
 
-## Last session (2026-12-04): M4 PRs 1 to 3
+## Last session (2026-12-07): M4 finished
 
-- **#9 accounts (D48)** and **#10 board (D49)**: merged.
-- **#11 sharing (D50)**, pushed and open, not merged: share links (view or edit, optional expiry, only the SHA-256 stored; checked on every connect; revoking closes the guest's connections at once and their device shows "Access ended"); read-only views for viewers; a native modal share dialog; "Sign out and clear this device". Checked in Chromium. It also fixes the old convergence flake: the specs typed before the title had focus.
+- **#11 sharing (D50)** merged (codewarden: no findings); `main` deployed.
+- Postgres contract suite on Neon with migration 2: 28 of 28 (14 per database); nothing left in `public`, no test schemas left.
+- **M4 acceptance (D51)**, open as a PR from `m4/acceptance`: `e2e/tests/sharing.spec.ts`. It covers view and edit links; a viewer refused by the server as well as the UI (the server's "not applied" read off the WebSocket; mutation-checked); live edits through an edit link; a revoked link ends access at once and won't open again; a card two people move offline ends in one column. README, ARCHITECTURE and PLAN updated.
+- Fixed: on Windows, a web build from `c:\…` bundled Yjs twice and broke "New note"; Vite's `root` is now the folder's native real path (D51).
+- Local Playwright runs now use 2 workers (4 starved this PC); CI keeps its default (D51).
 
 ## Next task (exact)
 
-1. Check **PR #11**: CI and codewarden (`gh pr checks 11`, then the codewarden check run's summary). Fix real findings on `m4/sharing`. Once green, merge by fast-forward (`git fetch origin && git push origin m4/sharing:main`, then `git fetch origin main:main` and delete the branch).
-2. Run the Postgres contract suite on Neon for migration 2. Set `TEST_DATABASE_URL` from `DATABASE_URL` and run `npx vitest run --project sync src/db/database.test.ts`; the suite uses Neon's direct endpoint. Confirm nothing is left in `public`.
-3. Do **M4 PR 4, Acceptance** (box 8), branch `m4/acceptance`: Playwright specs in accounts mode (`knitpad:test-accounts`). The owner creates edit and view links; a view-link guest can't change the note (UI and server); an edit-link guest edits live; a board card moved concurrently by two contexts ends in one column; a revoked link stops working. Then the docs, M4 ✅, and STATUS naming M5.
+1. Check the `m4/acceptance` PR (`gh pr view m4/acceptance`, `gh pr checks`, then the codewarden check run's summary). Fix real findings on the branch. Once green, merge by fast-forward (`git fetch origin && git push origin m4/acceptance:main`, then `git fetch origin main:main`) and delete the branch.
+2. Start **M5**: read PLAN M5, ARCHITECTURE "Restore a version" and open question 2. Propose how to group M5's five boxes into PRs (as D47 did for M4) and record it. Then box 1, per-user undo: TipTap's Yjs undo checked with two docs, a board `Y.UndoManager` tracking the local origin, shortcuts and toolbar buttons.
 
 ## Open issues
 
 - "Continue with Google" untested against Google itself; real Resend mail unexercised (the default is the outbox).
 - Fractional keys grow about one digit per 15 cards at the same column end; no re-keying yet (D49).
 - `npm audit` (build tools only): override terser 5.51.3 and cross-spawn 7.1.0 under the 14-day rule; check workbox-build with glob 13.0.7.
-- Windows: run tests from `C:\…`, not `c:\…` (Vitest loads twice; SETUP.md). y-indexeddb logs an unhandled rejection when IndexedDB can't open (D25). The Dockerfile is untested (M8).
+- Windows: run Vitest from `C:\…`, not `c:\…` (it loads twice; SETUP.md); Vite builds no longer care (D51). y-indexeddb logs an unhandled rejection when IndexedDB can't open (D25). The Dockerfile is untested (M8).
+- A click within about 300 ms of a route change is lost to the view transition (D51, ARCHITECTURE).
 
-## Last verified (2026-12-04)
+## Last verified (2026-12-07)
 
-On `m4/sharing`, all three passed: unit tests (297), the build and bundle check, and the e2e suite once the two specs' focus race was fixed. The Postgres suites on Neon were last run before migration 2 (37/37).
+On `m4/acceptance`: `npm run check` (298 unit tests, build, bundle check) and the e2e suite, 16 of 16 with 2 local workers (4 workers starved this PC; D51). The sharing spec three times over from a `c:\…` working directory: 6 of 6. Neon contract suite: 28 of 28.
 
 ## Jagrat must do or decide
 
 - Google: the local redirect URI is added (2026-12-04); publish the OAuth app or add test users.
 - Before M8: put the sync host under jagratarora.com (same-site cookie, D48); set a production `JWT_SECRET`, its Google redirect URI, and `MAIL_TRANSPORT=resend`.
+- M5's PR grouping (step 2 above), when proposed.

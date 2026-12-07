@@ -1,41 +1,12 @@
-import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { SYNC_HTTP_URL } from '../env.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { emailedLink, newDevice, PASSWORD, uniqueEmail } from './account-helpers.ts';
 
 // M4 (D48): accounts through the real rules, not the dev grant tokens the sync specs use. One
 // person signs up, confirms by email, writes a note and publishes the workspace; on a second
 // device they sign in and find it, live; someone signed out gets nothing from the server.
 
-const PASSWORD = 'correct horse battery staple';
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Note content' });
 const pill = (page: Page) => page.getByRole('status').filter({ hasText: /synced|Online|Offline/ });
-
-/** A browser context that uses accounts (main.tsx reads this flag in e2e builds only). */
-async function newDevice(browser: Browser): Promise<Page> {
-  const context = await browser.newContext();
-  await context.addInitScript(() => {
-    try {
-      localStorage.setItem('knitpad:test-accounts', '1');
-    } catch {
-      // about:blank has no storage; the app's own pages do.
-    }
-  });
-  return context.newPage();
-}
-
-/** The newest link the sync server's dev outbox holds for `email`. */
-async function emailedLink(request: APIRequestContext, email: string): Promise<string> {
-  let link: string | undefined;
-  await expect
-    .poll(async () => {
-      const response = await request.get(`${SYNC_HTTP_URL}/dev/outbox`);
-      const { messages } = (await response.json()) as { messages: { to: string; text: string }[] };
-      const mail = messages.filter((message) => message.to === email).at(-1);
-      link = /https?:\/\/\S+\?token=[A-Za-z0-9_-]{43}/.exec(mail?.text ?? '')?.[0];
-      return link;
-    })
-    .toBeTruthy();
-  return link ?? '';
-}
 
 test('sign up, confirm, publish, and find the workspace on another device', async ({
   browser,
@@ -43,7 +14,7 @@ test('sign up, confirm, publish, and find the workspace on another device', asyn
 }) => {
   // Three browser contexts and an argon2 hash per sign-in: more than the 30 s default.
   test.setTimeout(90_000);
-  const email = `e2e-${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}@example.test`;
+  const email = uniqueEmail();
 
   // Device A signs up and confirms by the emailed link.
   const a = await newDevice(browser);

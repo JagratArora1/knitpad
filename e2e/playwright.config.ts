@@ -15,6 +15,10 @@ const isCI = Boolean(process.env.CI);
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
+  // Locally, the default (half the cores: 4 on Jagrat's PC) starved the browsers: 3 of 16 specs
+  // timed out and the run took 4.0 min, against 16 of 16 in 2.6 min with 2 workers (D51).
+  // CI keeps Playwright's default for its runner.
+  workers: isCI ? undefined : 2,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : [['list']],

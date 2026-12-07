@@ -97,7 +97,7 @@ Install at start: `fast-check`.
 - Property suites run in `npm test` (≥ 200 runs each in CI) and pass.
 - `npx playwright test convergence --repeat-each=10` passes with no flakes locally and in CI.
 
-## M4. Workspaces, kanban board, share links, permissions, accounts
+## M4. Workspaces, kanban board, share links, permissions, accounts ✅
 
 **Goal:** multi-document workspaces, a collaborative board, and real accounts with sharing.
 
@@ -110,7 +110,7 @@ Install at start: a fractional-index library (or write one with tests: decide), 
 - [x] Share links: create (view/edit, optional expiry), list, revoke; token = 32 random bytes, store SHA-256 only; `/s/$token` redemption issues a scoped JWT; tests for revoked, expired and view-only.
 - [x] Permission UX: read-only editor and board for viewers (and server still enforces); share dialog accessible (focus trap, labelled).
 - [x] "Sign out and clear local data on this device" with confirmation.
-- [ ] E2E: owner creates edit and view links; guest via view link cannot change the note (UI and server); guest via edit link edits live; board card moved concurrently by two contexts ends in one column.
+- [x] E2E: owner creates edit and view links; guest via view link cannot change the note (UI and server); guest via edit link edits live; board card moved concurrently by two contexts ends in one column. (`e2e/tests/sharing.spec.ts`, D51.)
 
 **Acceptance:** all tests above pass; a share link can be revoked and stops working on next connect.
 

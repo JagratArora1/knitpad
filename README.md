@@ -3,10 +3,10 @@
 **Local-first collaborative notes and boards: works fully offline, and every device's edits merge
 without conflicts when it reconnects.**
 
-> Status: in development. Milestones M0 to M3 are complete: the offline editor, live collaboration and
-> the convergence proofs. M4 is under way: kanban boards work, and accounts, synced workspaces and share links
-> work against a local sync server. Features below are **planned** unless marked as working. See
-> [docs/PLAN.md](docs/PLAN.md).
+> Status: in development. Milestones M0 to M4 are complete: the offline editor, live collaboration, the
+> convergence proofs, kanban boards, and accounts, synced workspaces and share links, which work against a
+> local sync server until it is deployed (M8). M5 (version history and undo) is next. Features below are
+> **planned** unless marked as working. See [docs/PLAN.md](docs/PLAN.md).
 
 **Live:** <https://knitpad.jagratarora.com>: rich-text notes saved in your browser, usable offline as an
 installable app. It runs local-only because the sync server isn't deployed yet (M8); collaboration works
@@ -154,6 +154,11 @@ What exists now (M0 to M3):
   is used, sessions are HttpOnly cookies stored hashed, Google sign-in uses PKCE and a verified ID
   token, and the server resolves every connection's role from workspace memberships. Tested on the
   server (SQLite, and Postgres on Neon), in components, and end to end in Playwright.
+- **Sharing end to end** (M4, [D51](docs/DECISIONS.md)), in Playwright with real accounts:
+  - A view-link guest can't change a note: the UI is read-only, and a client that bypasses it gets
+    "not applied" back from the server (read off the WebSocket), and nobody else receives the change.
+  - An edit-link guest edits live; a revoked link cuts its guest off at once and won't open again.
+  - A card two people move to different columns while offline ends up in one column for both.
 - **Security review on every pull request** by [codewarden](https://codewarden.jagratarora.com), an AI
   reviewer built by the same author.
 
@@ -186,10 +191,10 @@ Planned proof (results will be published here only once measured):
 | Milestone | Scope                                                                         |
 | --------- | ----------------------------------------------------------------------------- |
 | **M0** ✅ | Monorepo, tooling, CI, smoke tests, docs                                      |
-| M1        | Local-only editor, IndexedDB persistence, offline PWA                         |
-| M2        | Sync server, live collaboration, presence and cursors                         |
-| M3        | Offline edits and reconnect; convergence and property tests                   |
-| M4        | Workspaces, kanban board, accounts, share links and permissions               |
+| **M1** ✅ | Local-only editor, IndexedDB persistence, offline PWA                         |
+| **M2** ✅ | Sync server, live collaboration, presence and cursors                         |
+| **M3** ✅ | Offline edits and reconnect; convergence and property tests                   |
+| **M4** ✅ | Workspaces, kanban board, accounts, share links and permissions               |
 | M5        | Version history, snapshots, per-user undo                                     |
 | M6        | On-device semantic search (WebGPU)                                            |
 | M7        | Performance (large docs, lazy loading, bundle budget) and accessibility audit |

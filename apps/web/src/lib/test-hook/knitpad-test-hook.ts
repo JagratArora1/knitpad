@@ -1,5 +1,6 @@
 import { formatDocName, isValidId, NOTE_FIELDS } from '@knitpad/shared';
 import * as Y from 'yjs';
+import { LOCAL_ORIGIN } from '../crdt/origins.ts';
 import type { LocalStore } from '../local-store/index.ts';
 import type { SyncState, SyncStatusSource } from '../sync/sync-client.ts';
 
@@ -17,6 +18,12 @@ export interface KnitpadTestHook {
   readonly stateVectorHash: (name?: string) => Promise<string>;
   /** The status pill's state, or null when the app runs local-only. */
   readonly syncState: () => SyncState | null;
+  /**
+   * Appends a paragraph of `text` to a note's shared content, straight into the Y.Doc: past the
+   * editor and its read-only mode, as a modified client could. The e2e sharing spec uses it to
+   * check that the sync server drops a viewer's changes (M4, D51).
+   */
+  readonly forceText: (text: string, name?: string) => Promise<void>;
 }
 
 export interface NoteJson {
@@ -88,6 +95,15 @@ export function createTestHook(options: {
       })),
     stateVectorHash: (name) => withDoc(name, (doc) => fnv1a64(stateVectorKey(doc))),
     syncState: () => options.sync?.getSnapshot() ?? null,
+    forceText: (text, name) =>
+      withDoc(name, (doc) => {
+        doc.transact(() => {
+          const content = doc.getXmlFragment(NOTE_FIELDS.content);
+          const paragraph = new Y.XmlElement('paragraph');
+          paragraph.insert(0, [new Y.XmlText(text)]);
+          content.insert(content.length, [paragraph]);
+        }, LOCAL_ORIGIN);
+      }),
   };
 }
 

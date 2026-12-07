@@ -1,9 +1,16 @@
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // The real path of this folder (D51). On Windows, a shell started in `c:\…` gives the app's own
+  // files a lowercase drive letter, while packages reached through workspace symlinks (such as
+  // @knitpad/shared) resolve to `C:\…`. Vite then bundles Yjs twice and Yjs's type checks fail.
+  // The native real path has the canonical case; elsewhere it is this folder unchanged.
+  root: realpathSync.native(fileURLToPath(new URL('.', import.meta.url))),
   // One .env at the repo root serves both apps. Only VITE_* variables reach the client bundle.
   envDir: '../../',
   // `window.__knitpad` for end-to-end tests (D44): only when KNITPAD_TEST_HOOK=1 at build time.
