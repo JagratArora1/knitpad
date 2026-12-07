@@ -984,3 +984,27 @@ revoked`; other members' connections are untouched.
 - **Shared e2e helpers:** `account-helpers.ts` (a device in accounts mode, sign-up with the
   emailed confirmation, the dev outbox) and `sync-frames.ts`.
 - **No new dependencies.**
+
+## D52. A privacy page, so Google sign-in can be published
+
+- **Date:** 2026-12-07
+- **Context:** Google won't take the OAuth app out of Testing without a privacy policy link; the
+  Publish button stayed disabled after the rest of the Branding page was filled in. Jagrat added a
+  Google account as a test user meanwhile, and asked Claude to do the rest.
+- **Decision:**
+  - `/privacy` (`apps/web/src/routes/privacy.tsx`), linked from a footer on every page. It says what
+    is stored on the device and, with an account, on the server; where (Neon, AWS US East (Ohio));
+    the services involved (Vercel, Neon, Resend, Google sign-in); the cookies; what isn't done (no
+    analytics, advertising or tracking; logs hold no note contents, passwords, tokens or IP
+    addresses); and how to delete data. Each statement was checked against the code; the page
+    must change in the same pull request as anything it describes.
+  - It says that accounts and sync aren't live yet, and that the sync server's host will be named
+    when it is (M8).
+  - **Contact:** the contact form on jagratarora.com (`#contact`), so no email address goes into the
+    repo (Hard rule 8).
+  - **Deleting an account:** on request through that form for now; a delete button is added to
+    PLAN M8.
+- **Also:** the web Vitest project pins `VITE_SYNC_URL` to empty. SETUP.md has developers set it in
+  the root `.env` to use accounts, and the app-shell tests, which read that file, expect no sync
+  server; with it set, one failed locally.
+- **No new dependencies.**

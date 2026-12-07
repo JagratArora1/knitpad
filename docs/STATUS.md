@@ -1,36 +1,37 @@
 # Status
 
-**Current milestone:** M4 ✅ on branch `m4/acceptance` (every PLAN box ticked); its last PR (acceptance, D51) is open, not merged. Next: M5 (version history, snapshots, undo).
+**Current milestone:** M4 ✅ (all four PRs merged, last #12, D51). Next: M5 (version history, snapshots, undo). A privacy page (D52) is open as a PR from `m8/privacy-page`.
 **Live:** https://knitpad.jagratarora.com, deployed by CI after every green push to `main`. Still local-only (no sync server until M8), so accounts and sharing aren't live there; boards are.
 **Workflow (D41, D47):** a branch and pull request per planned group of tasks; codewarden reviews each PR; merged by fast-forward when CI is green.
 
-## Last session (2026-12-07): M4 finished
+## Last session (2026-12-07): M4 finished, privacy page
 
-- **#11 sharing (D50)** merged (codewarden: no findings); `main` deployed.
-- Postgres contract suite on Neon with migration 2: 28 of 28 (14 per database); nothing left in `public`, no test schemas left.
-- **M4 acceptance (D51)**, open as a PR from `m4/acceptance`: `e2e/tests/sharing.spec.ts`. It covers view and edit links; a viewer refused by the server as well as the UI (the server's "not applied" read off the WebSocket; mutation-checked); live edits through an edit link; a revoked link ends access at once and won't open again; a card two people move offline ends in one column. README, ARCHITECTURE and PLAN updated.
-- Fixed: on Windows, a web build from `c:\…` bundled Yjs twice and broke "New note"; Vite's `root` is now the folder's native real path (D51).
-- Local Playwright runs now use 2 workers (4 starved this PC); CI keeps its default (D51).
+- **#11 sharing (D50)** and **#12 M4 acceptance (D51)** merged; codewarden found nothing in either. #12: `e2e/tests/sharing.spec.ts` (the server's refusal of a viewer's change read off the WebSocket, mutation-checked); a Windows fix so a build from `c:\…` bundles one Yjs; local Playwright runs use 2 workers.
+- Postgres contract suite on Neon with migration 2: 28 of 28; nothing left behind.
+- **Google OAuth:** Jagrat added a test user and filled in Branding; "Publish app" stays disabled without a privacy policy link. Locally, Jagrat signed in with Google end to end (2026-12-07): the first real Google sign-in, and it worked.
+- **Privacy page (D52)** at `/privacy`, linked from a new footer; account deletion on request until an M8 delete button.
 
 ## Next task (exact)
 
-1. Check the `m4/acceptance` PR (`gh pr view m4/acceptance`, `gh pr checks`, then the codewarden check run's summary). Fix real findings on the branch. Once green, merge by fast-forward (`git fetch origin && git push origin m4/acceptance:main`, then `git fetch origin main:main`) and delete the branch.
-2. Start **M5**: read PLAN M5, ARCHITECTURE "Restore a version" and open question 2. Propose how to group M5's five boxes into PRs (as D47 did for M4) and record it. Then box 1, per-user undo: TipTap's Yjs undo checked with two docs, a board `Y.UndoManager` tracking the local origin, shortcuts and toolbar buttons.
+1. Check the `m8/privacy-page` PR (`gh pr view m8/privacy-page`, `gh pr checks`, codewarden's check run). Once green, merge by fast-forward and delete the branch; CI deploys it. Check https://knitpad.jagratarora.com/privacy loads.
+2. Then Jagrat: Google Cloud → Branding → privacy policy link `https://knitpad.jagratarora.com/privacy` → Save; Audience → Publish app.
+3. Start **M5**: read PLAN M5, ARCHITECTURE "Restore a version" and open question 2. Propose how to group M5's five boxes into PRs (as D47 did) and record it. Then box 1, per-user undo.
 
 ## Open issues
 
-- "Continue with Google" untested against Google itself; real Resend mail unexercised (the default is the outbox).
+- Real Resend mail unexercised (the default is the outbox). Google sign-in works locally (2026-12-07); production needs its redirect URI (M8).
 - Fractional keys grow about one digit per 15 cards at the same column end; no re-keying yet (D49).
 - `npm audit` (build tools only): override terser 5.51.3 and cross-spawn 7.1.0 under the 14-day rule; check workbox-build with glob 13.0.7.
 - Windows: run Vitest from `C:\…`, not `c:\…` (it loads twice; SETUP.md); Vite builds no longer care (D51). y-indexeddb logs an unhandled rejection when IndexedDB can't open (D25). The Dockerfile is untested (M8).
 - A click within about 300 ms of a route change is lost to the view transition (D51, ARCHITECTURE).
+- PLAN M8's portfolio path (`C:\Users\hp\Downloads\Jagrat_Portfolio`) doesn't exist on this PC; find the repo before M8.
 
 ## Last verified (2026-12-07)
 
-On `m4/acceptance`: `npm run check` (298 unit tests, build, bundle check) and the e2e suite, 16 of 16 with 2 local workers (4 workers starved this PC; D51). The sharing spec three times over from a `c:\…` working directory: 6 of 6. Neon contract suite: 28 of 28.
+On `m8/privacy-page`: `npm run check` and the e2e suite (2 local workers). The root `.env` now sets `VITE_SYNC_URL=ws://localhost:1234` (accounts locally).
 
 ## Jagrat must do or decide
 
-- Google: the local redirect URI is added (2026-12-04); publish the OAuth app or add test users.
+- Google: after the privacy page is live, add its link in Branding and publish the app (step 2 above).
 - Before M8: put the sync host under jagratarora.com (same-site cookie, D48); set a production `JWT_SECRET`, its Google redirect URI, and `MAIL_TRANSPORT=resend`.
-- M5's PR grouping (step 2 above), when proposed.
+- M5's PR grouping, when proposed.

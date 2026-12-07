@@ -37,6 +37,14 @@ export function RootLayout() {
         <main id="main" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
           <Outlet />
         </main>
+        <footer className="mx-auto max-w-6xl px-4 pb-8 text-sm text-muted sm:px-6">
+          <Link
+            to="/privacy"
+            className="rounded-lg px-1.5 py-1 underline-offset-4 hover:text-ink hover:underline"
+          >
+            Privacy
+          </Link>
+        </footer>
       </div>
     </LocalStoreProvider>
   );

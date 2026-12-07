@@ -30,6 +30,7 @@ import { accountAccess, type SyncAccess } from './lib/sync/sync-access.ts';
 import { createSyncClient, type SyncClient } from './lib/sync/sync-client.ts';
 import { HomePage } from './routes/home.tsx';
 import { NotFoundPage } from './routes/not-found.tsx';
+import { PrivacyPage } from './routes/privacy.tsx';
 import { RootLayout } from './routes/root-layout.tsx';
 
 /**
@@ -140,6 +141,12 @@ const boardRoute = createRoute({
   component: BoardPage,
 });
 
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/privacy',
+  component: PrivacyPage,
+});
+
 const shareRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/s/$token',
@@ -152,6 +159,7 @@ const shareRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
+  privacyRoute,
   shareRoute,
   signInRoute,
   signUpRoute,

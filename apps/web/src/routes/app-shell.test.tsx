@@ -2,6 +2,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { createAppRouter } from '../router.tsx';
+import { CONTACT_URL, PRIVACY_UPDATED } from './privacy.tsx';
 
 function renderAt(path: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
@@ -20,6 +21,34 @@ describe('app shell', () => {
     renderAt('/');
     expect(await screen.findByText(/^In development/)).toBeInTheDocument();
     expect(screen.getByText(/^Sync isn.t available yet\./)).toBeInTheDocument();
+  });
+
+  it('links every page to the privacy policy, which says what is stored and how to delete it', async () => {
+    renderAt('/');
+    expect(await screen.findByRole('contentinfo')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
+
+    renderAt('/privacy');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
+    expect(screen.getByText(`Last updated ${PRIVACY_UPDATED}`)).toBeInTheDocument();
+    for (const section of [
+      'Right now',
+      'On your device',
+      'If you create an account',
+      'Sharing and editing together',
+      'What knitpad doesn’t do',
+      'Deleting your data',
+      'Questions and changes',
+    ]) {
+      expect(screen.getByRole('region', { name: section })).toBeInTheDocument();
+    }
+    // Requests go through the portfolio's contact form; no email address appears on the page.
+    for (const link of screen.getAllByRole('link', {
+      name: 'the contact form on jagratarora.com',
+    })) {
+      expect(link).toHaveAttribute('href', CONTACT_URL);
+    }
+    expect(document.body.textContent).not.toMatch(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
   });
 
   it('renders the not-found page for unknown routes', async () => {
