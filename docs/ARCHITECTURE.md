@@ -353,6 +353,11 @@ record per note: its chunks and one `Float32Array` of their vectors. A search em
 ranks every chunk of the workspace by dot product (cosine over unit vectors), from a matrix the worker
 keeps in memory until the workspace changes. Notes deleted from the workspace leave the index.
 
+Search starts the first time the Ctrl/Cmd+K palette opens, which downloads the model once; after
+that each visit starts it by itself (D58). A result opens the note with `?block=N`; the editor
+moves to that text block and lights it. The service worker caches the model and the WebAssembly on
+first use, so search works offline.
+
 ## Failure handling
 
 | Failure                                     | Behaviour                                                                                                                                                                                                                                          |

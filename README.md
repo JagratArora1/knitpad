@@ -30,7 +30,7 @@ same document when they land, with no "conflict" dialog and no lost work.
 | Live collaboration with presence, cursors and avatars                                            | Working (M2) with a local sync server; hosted in M8                                                  |
 | Share links with view or edit permission, enforced on the server                                 | Working with a local sync server (M4): expiring, revocable at once, read-only UI for viewers         |
 | Version history and snapshots with restore; per-user undo and redo                               | Working (M5): automatic and named versions, preview, restore that undo takes back; per-user undo     |
-| On-device semantic search (ONNX Runtime Web; WebGPU measured); note text never leaves the device | In progress (M6): the on-device embedder works; indexing and the search palette next                 |
+| On-device semantic search (ONNX Runtime Web; WebGPU measured); note text never leaves the device | Working (M6): Ctrl/Cmd+K finds notes by meaning and opens the matching block; works offline          |
 | No account needed locally; an account only to sync or share                                      | Working with a local sync server (M4): email and password, Google, publish a workspace; hosted in M8 |
 
 ## Architecture
@@ -146,7 +146,14 @@ What exists now (M0 to M3):
   - Sync latency: p50 1.578 ms, p95 3.162 ms over 1,000 edits ([D38](docs/DECISIONS.md)).
   - Catch-up after 2,000 missed edits: p50 108 ms, p95 218 ms ([D46](docs/DECISIONS.md)), on a busy
     machine.
+  - Search over 10,000 chunks, embedding the query included: p50 70 ms, p95 93 ms, on a laptop
+    i5 in Edge ([D57](docs/DECISIONS.md)).
   - Real-network numbers come with deployment (M7, M8).
+- **On-device search** (M6, [D56](docs/DECISIONS.md) to [D58](docs/DECISIONS.md)): a small embedding
+  model runs in a Web Worker on WebAssembly; only changed blocks are embedded again. A Playwright
+  test searches, opens the result at its block, searches again offline, and fails if any request
+  carries note text or a query. On a 28-question fixture written for the project, recall@5 is 1.0
+  (a sanity check, not a general benchmark).
 - **Board property tests** (M4, [D49](docs/DECISIONS.md)): 2 to 4 copies of a board take random
   column and card operations with random partial syncs; every copy must end identical, every card
   shown exactly once, each column in one total order. The keyboard path (pick up, move, drop,
@@ -207,7 +214,7 @@ Planned proof (results will be published here only once measured):
 | **M3** ✅ | Offline edits and reconnect; convergence and property tests                   |
 | **M4** ✅ | Workspaces, kanban board, accounts, share links and permissions               |
 | **M5** ✅ | Version history, snapshots, per-user undo                                     |
-| M6        | On-device semantic search (WebGPU)                                            |
+| **M6** ✅ | On-device semantic search (WebGPU measured, WebAssembly chosen)               |
 | M7        | Performance (large docs, lazy loading, bundle budget) and accessibility audit |
 | M8        | Sync server deploy, blog post with measured numbers, demo video (web is live) |
 

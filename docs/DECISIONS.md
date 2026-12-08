@@ -1247,3 +1247,45 @@ revoked`; other members' connections are untouched.
   test); the indexer's debounce with fake timers; an e2e test in which a second worker finds the
   index on disk and re-embeds only the edited block.
 - **No new dependencies.**
+
+## D58. The search palette, when search starts, offline model caching, and the relevance check
+
+- **Date:** 2026-12-08
+- **Context:** M6 boxes 4 to 6 and the milestone's acceptance: a Ctrl/Cmd+K palette whose results
+  open the note at the block, a privacy e2e test, the model cached for offline use, and recall on a
+  labelled fixture.
+- **When search starts:** the first time the palette opens (button or Ctrl/Cmd+K), which is when the
+  model is first downloaded (19.9 MB gzipped, D56): a person who never searches never downloads it.
+  That sets `knitpad:search-enabled` in localStorage; later visits start search a second after the
+  workspace opens, so the index catches up with edits made elsewhere before the next search. A note
+  open in the editor is re-indexed 1.5 s after each change (D57), whoever made it. The session
+  (`search-session.ts`) lives per workspace in `SearchProvider`; the router context supplies the
+  worker factory, so jsdom tests pass a fake. "Clear this device" removes the flag with the other
+  `knitpad:` keys.
+- **Palette** (`search-palette.tsx`): a native modal `<dialog>` with the WAI-ARIA combobox pattern
+  (list autocomplete): the field keeps focus, the arrow keys move `aria-activedescendant` through
+  the `listbox`, Enter or a click opens the result, Escape closes. Searches run 200 ms after typing
+  stops, and again when the session moves from loading to indexing to ready, so results asked for
+  during indexing don't stay stale. Results show the note title and the block's text; notes deleted
+  since they were indexed are left out. A status line (`role="status"`) says what is happening,
+  including the one-time download. No score cut-off yet: the top 8 always show, best first.
+- **Jump to the block:** a result navigates to the note with `?block=N`. The editor waits for the
+  Yjs binding to fill it, finds the n-th text block (counted as the chunks count them, a test pins
+  the two together), puts the cursor there, centres it, and lights it for 2 s with a ProseMirror
+  node decoration (a class added by hand would be undone by ProseMirror's DOM observer). It then
+  drops `block` from the address, without a view transition, so choosing the same result again
+  jumps again.
+- **Offline:** the service worker caches the model files and the runtime's WebAssembly
+  (`/models/…`, `/assets/ort-wasm*.wasm`) cache-first the first time search fetches them, not on
+  install, so the precache stays at 1,412 KiB. Their URLs change with their content, so a cached
+  copy is never stale. The WebGPU runtime is left out of the precache; the app doesn't use it (D56).
+- **Privacy e2e** (`e2e/tests/search.spec.ts`): two notes, a search, the jump, then offline: a
+  reload and a second search with the network off. Every request the browser context made, address
+  and body, is checked for the notes' distinctive words and both queries; WebSockets may only go to
+  the sync server, whose frames carry note edits as always but never a query.
+- **Relevance:** `bench/fixtures/search-relevance.json`: 10 notes (47 blocks) and 28 questions
+  labelled with the blocks that answer them, mostly worded unlike the notes. Measured with
+  `npm run bench:relevance` (`bench/results/search-relevance-local-2026-12-08.json`): recall@5 1.0,
+  recall@1 0.875, MRR@5 0.94. The fixture is small and written for this project: a check that the
+  model and the chunking work, not a general benchmark.
+- **No new dependencies.**

@@ -1,0 +1,294 @@
+{
+  "benchmark": "search-relevance",
+  "description": "Recall of the app’s search on a small labelled fixture (bench/fixtures/search-relevance.json): the notes are indexed and every query is run through the search worker with the real model",
+  "date": "2026-12-08T08:26:10.855Z",
+  "setup": {
+    "model": "snowflake-arctic-embed-xs",
+    "device": "wasm",
+    "k": 5,
+    "notes": 10,
+    "blocks": 47,
+    "queries": 28
+  },
+  "notes": [
+    "recallAt5: for each query, the share of its relevant blocks among the top 5 results, averaged.",
+    "recallAt1: the same for the first result only. mrrAt5: the mean of 1 / the best relevant rank (0 when none is in the top 5).",
+    "Titles are indexed too and can take a place in the top 5; they never count as relevant.",
+    "A small fixture written for this project: a sanity check of the model and the chunking, not a general benchmark."
+  ],
+  "results": {
+    "recallAt5": 1,
+    "recallAt1": 0.875,
+    "mrrAt5": 0.94
+  },
+  "perQuery": [
+    {
+      "query": "when is the launch review meeting",
+      "relevant": ["weekly-sync#1"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["weekly-sync#1", "weekly-sync#0", "fitness#2", "move#0", "move#1"]
+    },
+    {
+      "query": "who is writing the release checklist",
+      "relevant": ["weekly-sync#3"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": [
+        "weekly-sync#3",
+        "reading#2",
+        "reading#title",
+        "interview-prep#title",
+        "interview-prep#3"
+      ]
+    },
+    {
+      "query": "how should we charge teams for the product",
+      "relevant": ["weekly-sync#2"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": [
+        "weekly-sync#2",
+        "weekly-sync#title",
+        "weekly-sync#0",
+        "fitness#title",
+        "interview-prep#3"
+      ]
+    },
+    {
+      "query": "what time does my flight leave",
+      "relevant": ["trip-lisbon#0"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["trip-lisbon#0", "trip-lisbon#1", "move#0", "move#3", "weekly-sync#1"]
+    },
+    {
+      "query": "where are we staying in Portugal",
+      "relevant": ["trip-lisbon#1"],
+      "ranks": [2],
+      "recall": 1,
+      "reciprocalRank": 0.5,
+      "top": [
+        "trip-lisbon#title",
+        "trip-lisbon#1",
+        "trip-lisbon#2",
+        "weekly-sync#0",
+        "trip-lisbon#3"
+      ]
+    },
+    {
+      "query": "what to bring in the suitcase",
+      "relevant": ["trip-lisbon#3"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": [
+        "trip-lisbon#3",
+        "trip-lisbon#2",
+        "weekly-sync#0",
+        "trip-lisbon#1",
+        "interview-prep#title"
+      ]
+    },
+    {
+      "query": "how hot should the oven be for bread",
+      "relevant": ["sourdough#3"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["sourdough#3", "sourdough#2", "sourdough#0", "trip-lisbon#3", "sourdough#title"]
+    },
+    {
+      "query": "why was the loaf so dense inside",
+      "relevant": ["sourdough#4"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["sourdough#4", "sourdough#title", "garden#1", "garden#2", "reading#3"]
+    },
+    {
+      "query": "how often to feed the yeast culture",
+      "relevant": ["sourdough#0"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["sourdough#0", "sourdough#2", "garden#1", "fitness#0", "budget#0"]
+    },
+    {
+      "query": "the app is stuck reconnecting after the computer wakes up",
+      "relevant": ["sync-bugs#0"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["sync-bugs#0", "weekly-sync#4", "sync-bugs#title", "reading#2", "interview-prep#4"]
+    },
+    {
+      "query": "pasting a lot of text fails",
+      "relevant": ["sync-bugs#1"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["sync-bugs#1", "sourdough#4", "interview-prep#1", "sync-bugs#0", "reading#2"]
+    },
+    {
+      "query": "results of the performance test with many users",
+      "relevant": ["sync-bugs#4"],
+      "ranks": [2],
+      "recall": 1,
+      "reciprocalRank": 0.5,
+      "top": ["interview-prep#3", "sync-bugs#4", "weekly-sync#0", "reading#2", "sync-bugs#3"]
+    },
+    {
+      "query": "talk about a conflict with a colleague",
+      "relevant": ["interview-prep#1"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": [
+        "interview-prep#1",
+        "weekly-sync#0",
+        "interview-prep#title",
+        "move#1",
+        "interview-prep#0"
+      ]
+    },
+    {
+      "query": "what questions should I ask the interviewer",
+      "relevant": ["interview-prep#3"],
+      "ranks": [3],
+      "recall": 1,
+      "reciprocalRank": 0.3333333333333333,
+      "top": [
+        "interview-prep#title",
+        "interview-prep#1",
+        "interview-prep#3",
+        "weekly-sync#0",
+        "reading#2"
+      ]
+    },
+    {
+      "query": "how does the browser draw a page",
+      "relevant": ["interview-prep#2"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["interview-prep#2", "reading#2", "interview-prep#1", "sync-bugs#4", "weekly-sync#0"]
+    },
+    {
+      "query": "pests eating my vegetables",
+      "relevant": ["garden#2"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["garden#2", "garden#0", "garden#1", "garden#3", "sourdough#0"]
+    },
+    {
+      "query": "when to cut back the fruit tree",
+      "relevant": ["garden#4"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["garden#4", "garden#0", "interview-prep#1", "garden#3", "reading#3"]
+    },
+    {
+      "query": "where to plant the tomatoes",
+      "relevant": ["garden#0"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["garden#0", "garden#1", "garden#title", "garden#2", "garden#3"]
+    },
+    {
+      "query": "book about databases and distributed systems",
+      "relevant": ["reading#0"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["reading#0", "reading#2", "reading#title", "weekly-sync#0", "interview-prep#0"]
+    },
+    {
+      "query": "something easy to read over Christmas",
+      "relevant": ["reading#1"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["reading#1", "reading#title", "reading#3", "move#3", "reading#2"]
+    },
+    {
+      "query": "when do the movers come",
+      "relevant": ["move#0"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["move#0", "move#title", "garden#3", "budget#1", "weekly-sync#1"]
+    },
+    {
+      "query": "who needs to know our new address",
+      "relevant": ["move#1"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["move#1", "reading#2", "interview-prep#3", "weekly-sync#0", "reading#3"]
+    },
+    {
+      "query": "stop the old internet provider",
+      "relevant": ["move#4"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["move#4", "interview-prep#4", "sync-bugs#0", "reading#2", "weekly-sync#0"]
+    },
+    {
+      "query": "my knee hurts after running",
+      "relevant": ["fitness#1"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["fitness#1", "fitness#0", "trip-lisbon#3", "fitness#3", "fitness#2"]
+    },
+    {
+      "query": "race goal time",
+      "relevant": ["fitness#2"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["fitness#2", "fitness#0", "sourdough#3", "interview-prep#1", "sourdough#1"]
+    },
+    {
+      "query": "how much do we spend on food",
+      "relevant": ["budget#1"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["budget#1", "budget#0", "budget#title", "trip-lisbon#4", "sourdough#0"]
+    },
+    {
+      "query": "saving money for the vacation",
+      "relevant": ["budget#2"],
+      "ranks": [1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["budget#2", "budget#0", "budget#title", "trip-lisbon#4", "trip-lisbon#3"]
+    },
+    {
+      "query": "notes on how replicas agree without a server",
+      "relevant": ["interview-prep#0", "reading#0"],
+      "ranks": [2, 1],
+      "recall": 1,
+      "reciprocalRank": 1,
+      "top": ["reading#0", "interview-prep#0", "sync-bugs#title", "reading#2", "sync-bugs#1"]
+    }
+  ],
+  "machine": {
+    "platform": "win32 10.0.26300",
+    "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz",
+    "cores": 8,
+    "memoryGiB": 16,
+    "browser": "Microsoft Edge 158.0.4370.61 (headless)",
+    "node": "v24.22.1"
+  }
+}

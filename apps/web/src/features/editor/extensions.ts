@@ -6,6 +6,7 @@ import { Placeholder } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
 import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
+import { BlockJump } from './block-jump.ts';
 import { KeepRemoteBlocks } from './keep-remote-blocks.ts';
 
 export const EDITOR_PLACEHOLDER = 'Start writing…';
@@ -25,6 +26,8 @@ export function noteExtensions(doc: Y.Doc, awareness: Awareness | null = null): 
     Placeholder.configure({ placeholder: EDITOR_PLACEHOLDER }),
     // Remote changes must never trigger TipTap's select-all-and-delete reset (D43).
     KeepRemoteBlocks,
+    // Opening a search result at its block (M6, D58).
+    BlockJump,
   ];
   if (awareness !== null) {
     // Other people's carets and selections, labelled with their names (M2, D36).

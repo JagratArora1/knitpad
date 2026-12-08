@@ -129,6 +129,20 @@
     }
   }
 
+  /* A search result's block, lit for a moment after the jump (M6, D58). */
+  .note-content .kp-search-hit {
+    border-radius: 0.5rem;
+    background-color: var(--color-accent-soft);
+    box-shadow: 0 0 0 0.375rem var(--color-accent-soft);
+    transition:
+      background-color var(--kp-duration-slow) var(--ease-out),
+      box-shadow var(--kp-duration-slow) var(--ease-out);
+    @starting-style {
+      background-color: transparent;
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+
   /* The note panel animates on its own when moving between notes (View Transitions). */
   .kp-note-panel {
     view-transition-name: note-panel;

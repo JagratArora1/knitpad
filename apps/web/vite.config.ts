@@ -50,7 +50,24 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // The WebGPU runtime is only for the benchmark (D56); the app runs search on WebAssembly.
+        globIgnores: ['**/ort.webgpu.bundle*'],
         navigateFallback: 'index.html',
+        runtimeCaching: [
+          {
+            // Search's model files and the runtime's WebAssembly (M6, D58): 20 MB gzipped, so
+            // cached the first time search fetches them rather than on install. Their URLs
+            // change with their content (a commit or a hash), so the cached copy is always right.
+            // Same origin only: Workbox matches a cross-origin URL only from its first character.
+            urlPattern: /\/(?:models\/|assets\/ort-wasm[^/]*\.wasm$)/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'knitpad-search-model',
+              expiration: { maxEntries: 16 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
       },
     }),
   ],

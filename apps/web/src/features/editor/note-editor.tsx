@@ -1,10 +1,12 @@
 import { EditorContent, useEditor } from '@tiptap/react';
+import { useEffect, useEffectEvent } from 'react';
 import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
 import type { VersionSource } from '../../lib/versions/version-source.ts';
 import { restoreNoteVersion } from '../history/note-version.ts';
 import { VersionHistory } from '../history/version-history.tsx';
 import { NoteVersionPreview } from '../history/version-previews.tsx';
+import { jumpToBlock, textBlockRange } from './block-jump.ts';
 import { PeopleInNote } from './people-in-note.tsx';
 import { noteExtensions } from './extensions.ts';
 import { FormattingToolbar } from './formatting-toolbar.tsx';
@@ -21,6 +23,8 @@ export function NoteEditor({
   awareness = null,
   readOnly = false,
   versions = null,
+  jumpTo = null,
+  onJumped,
 }: {
   note: Y.Doc;
   workspace: Y.Doc;
@@ -31,6 +35,10 @@ export function NoteEditor({
   readOnly?: boolean;
   /** The note's versions (M5, D55); null while they can't be reached. */
   versions?: VersionSource | null;
+  /** A text block to open the note at (a search result, M6, D58), or null. */
+  jumpTo?: number | null;
+  /** Called once the jump is done, or given up on (the block no longer exists). */
+  onJumped?: () => void;
 }) {
   const editor = useEditor(
     {
@@ -49,6 +57,35 @@ export function NoteEditor({
     },
     [note, awareness, readOnly],
   );
+
+  const jumped = useEffectEvent(() => onJumped?.());
+  useEffect(() => {
+    if (jumpTo === null) return;
+    const block = jumpTo;
+    // The Yjs binding fills the editor just after it mounts: wait for the block to exist.
+    let done = false;
+    const finish = (): void => {
+      done = true;
+      editor.off('transaction', attempt);
+      window.clearTimeout(giveUp);
+    };
+    function attempt(): void {
+      if (done || textBlockRange(editor.state.doc, block) === null) return;
+      finish();
+      // Not inside the transaction that revealed the block: dispatch after it.
+      queueMicrotask(() => {
+        jumpToBlock(editor, block);
+        jumped();
+      });
+    }
+    const giveUp = window.setTimeout(() => {
+      finish();
+      jumped();
+    }, 3_000);
+    editor.on('transaction', attempt);
+    attempt();
+    return finish;
+  }, [editor, jumpTo]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">

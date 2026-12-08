@@ -137,11 +137,11 @@ Install at start: `@huggingface/transformers` (4.x). (D56: `onnxruntime-web` and
 - [x] Spike in a Web Worker: load a small embedding model with `device: 'webgpu'`, fall back to WASM; record model download size and first-load time (measured). Decide the model (DECISIONS entry with license). (D56: snowflake-arctic-embed-xs, Apache-2.0, int8, on WebAssembly; `bench/results/embedding-spike-*`.)
 - [x] Chunking by block; content-hash each chunk; debounce re-embedding; only changed chunks are re-embedded. (D57)
 - [x] Vector store in IndexedDB (`Float32Array` per chunk); brute-force cosine top-k in the worker; benchmark at 10k chunks. (D57: one `Float32Array` per note, measured faster; `bench/results/search-top-k-*`.)
-- [ ] Command palette (Ctrl/Cmd+K) using the ARIA combobox pattern; results jump to the block.
-- [ ] Privacy e2e: intercept every request during indexing and search; fail if any request body or URL contains note text; model files cached for offline use.
-- [ ] Relevance check on a small labelled fixture set; report recall@5 as measured.
+- [x] Command palette (Ctrl/Cmd+K) using the ARIA combobox pattern; results jump to the block. (D58)
+- [x] Privacy e2e: intercept every request during indexing and search; fail if any request body or URL contains note text; model files cached for offline use. (D58: `e2e/tests/search.spec.ts`.)
+- [x] Relevance check on a small labelled fixture set; report recall@5 as measured. (D58: recall@5 1.0 on 28 queries; `bench/results/search-relevance-*`.)
 
-**Acceptance:** search works offline after the model is cached; privacy e2e passes; latency and recall numbers are in `bench/results/`.
+**Acceptance:** search works offline after the model is cached; privacy e2e passes; latency and recall numbers are in `bench/results/`. ✅ (D58: `e2e/tests/search.spec.ts` searches offline after a reload; `bench/results/search-top-k-*` and `search-relevance-*`.)
 
 ## M7. Performance and accessibility
 

@@ -13,6 +13,7 @@ import { SignInPage } from './features/account/sign-in-page.tsx';
 import { SignUpPage } from './features/account/sign-up-page.tsx';
 import { SharePage } from './features/share/share-page.tsx';
 import { VerifyEmailPage } from './features/account/verify-email-page.tsx';
+import { startEmbeddingWorker, type EmbeddingWorker } from './features/search/embedding-worker.ts';
 import { ensureDefaultWorkspaceId } from './features/workspace/default-workspace.ts';
 import { WorkspaceHome, WorkspaceLayout } from './features/workspace/workspace-layout.tsx';
 import {
@@ -37,7 +38,7 @@ import { RootLayout } from './routes/root-layout.tsx';
  * Code-based route tree (see docs/DECISIONS.md):
  *   /                          start page; creates this device's default workspace (M1)
  *   /w/$workspaceId            workspace: notes sidebar (M1)
- *   /w/$workspaceId/n/$docId   note editor (M1)
+ *   /w/$workspaceId/n/$docId   note editor (M1); `?block=N` opens it at a search result (M6)
  *   /sign-in, /sign-up         accounts (M4); /verify-email and /reset-password take emailed links
  *   /w/$workspaceId/b/$docId   kanban board (M4)
  *   /s/$token                  opens a share link (M4, D50)
@@ -54,6 +55,8 @@ export interface RouterContext {
   shares: ShareGrants | null;
   /** Starts the app afresh (a full reload), e.g. after this device's data was cleared. */
   restart: () => void;
+  /** Starts the search worker (M6, D58); tests pass a fake, as jsdom has no workers. */
+  startSearchWorker: () => EmbeddingWorker;
 }
 
 /** Search params of the account pages: only strings, anything else dropped. */
@@ -100,6 +103,11 @@ const noteRoute = createRoute({
   path: 'n/$docId',
   beforeLoad: ({ params }) => {
     if (!isValidId(params.docId)) throw notFound();
+  },
+  // `?block=N` opens the note at its n-th text block: a search result (M6, D58).
+  validateSearch: (search: Record<string, unknown>): { block?: number } => {
+    const block = Number(search['block']);
+    return Number.isSafeInteger(block) && block >= 0 ? { block } : {};
   },
   component: NotePage,
 });
@@ -186,6 +194,7 @@ export interface AppRouterOptions {
    * every workspace without signing in. main.tsx passes it only when the test hook is built in.
    */
   devAccess?: (syncUrl: string) => SyncAccess;
+  startSearchWorker?: () => EmbeddingWorker;
 }
 
 export function createAppRouter(options: AppRouterOptions = {}) {
@@ -215,6 +224,7 @@ export function createAppRouter(options: AppRouterOptions = {}) {
       account,
       shares,
       restart: options.restart ?? (() => window.location.assign('/')),
+      startSearchWorker: options.startSearchWorker ?? (() => startEmbeddingWorker()),
     };
   } else {
     context = {
@@ -224,6 +234,7 @@ export function createAppRouter(options: AppRouterOptions = {}) {
       account: options.account ?? null,
       shares: options.shares ?? null,
       restart: options.restart ?? (() => window.location.assign('/')),
+      startSearchWorker: options.startSearchWorker ?? (() => startEmbeddingWorker()),
     };
   }
   return createRouter({

@@ -25,8 +25,12 @@ if (
   };
 }
 
-// jsdom does not implement scrolling; the router's scroll restoration calls it.
+// jsdom does not implement scrolling; the router's scroll restoration calls it, and opening a
+// search result scrolls its block into view (M6).
 window.scrollTo = () => undefined;
+if (!('scrollIntoView' in Element.prototype)) {
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { value: () => undefined });
+}
 
 afterEach(() => {
   cleanup();

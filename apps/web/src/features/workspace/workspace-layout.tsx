@@ -3,6 +3,8 @@ import { Link, Outlet, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
+import { SearchProvider } from '../search/search-provider.tsx';
+import { SearchPalette } from '../search/search-palette.tsx';
 import { workspaceDocName } from './default-workspace.ts';
 import { useWorkspaceEntries } from './use-workspace-entries.ts';
 import { useWorkspaceRole } from './use-workspace-role.ts';
@@ -85,84 +87,87 @@ export function WorkspaceLayout() {
   }
 
   return (
-    <div className="grid gap-6 md:grid-cols-[16.5rem_minmax(0,1fr)] md:gap-10">
-      <aside
-        aria-label="Workspace"
-        className="h-fit space-y-4 rounded-2xl border border-line bg-surface/85 p-3 shadow-soft backdrop-blur md:sticky md:top-20"
-      >
-        <GroupHeader
-          id="notes-heading"
-          title="Notes"
-          action="New note"
-          disabled={ready === null || readOnly}
-          onCreate={createNote}
-        />
-        {workspace.status === 'loading' && (
-          <p role="status" className="px-1.5 pb-1 text-sm text-muted">
-            Loading your notes…
-          </p>
-        )}
-        {workspace.status === 'error' && (
-          <p role="alert" className="px-1.5 pb-1 text-sm text-danger">
-            Your notes couldn&apos;t be opened on this device.
-          </p>
-        )}
-        {ready !== null && notes.length === 0 && (
-          <p className="px-1.5 pb-1 text-sm text-muted">No notes yet.</p>
-        )}
-        {notes.length > 0 && (
-          <nav aria-label="Notes">
-            <ul className="space-y-0.5">
-              {notes.map((note) => (
-                <li key={note.id} className="kp-enter">
-                  <Link
-                    to="/w/$workspaceId/n/$docId"
-                    params={{ workspaceId, docId: note.id }}
-                    className={LINK_CLASS}
-                  >
-                    {note.title === '' ? 'Untitled' : note.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-
-        <div className="border-t border-line/70 pt-3">
+    <SearchProvider workspaceId={workspaceId} workspace={ready}>
+      <div className="grid gap-6 md:grid-cols-[16.5rem_minmax(0,1fr)] md:gap-10">
+        <aside
+          aria-label="Workspace"
+          className="h-fit space-y-4 rounded-2xl border border-line bg-surface/85 p-3 shadow-soft backdrop-blur md:sticky md:top-20"
+        >
+          {ready !== null && <SearchPalette workspaceId={workspaceId} entries={entries} />}
           <GroupHeader
-            id="boards-heading"
-            title="Boards"
-            action="New board"
+            id="notes-heading"
+            title="Notes"
+            action="New note"
             disabled={ready === null || readOnly}
-            onCreate={createBoard}
+            onCreate={createNote}
           />
+          {workspace.status === 'loading' && (
+            <p role="status" className="px-1.5 pb-1 text-sm text-muted">
+              Loading your notes…
+            </p>
+          )}
+          {workspace.status === 'error' && (
+            <p role="alert" className="px-1.5 pb-1 text-sm text-danger">
+              Your notes couldn&apos;t be opened on this device.
+            </p>
+          )}
+          {ready !== null && notes.length === 0 && (
+            <p className="px-1.5 pb-1 text-sm text-muted">No notes yet.</p>
+          )}
+          {notes.length > 0 && (
+            <nav aria-label="Notes">
+              <ul className="space-y-0.5">
+                {notes.map((note) => (
+                  <li key={note.id} className="kp-enter">
+                    <Link
+                      to="/w/$workspaceId/n/$docId"
+                      params={{ workspaceId, docId: note.id }}
+                      className={LINK_CLASS}
+                    >
+                      {note.title === '' ? 'Untitled' : note.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+
+          <div className="border-t border-line/70 pt-3">
+            <GroupHeader
+              id="boards-heading"
+              title="Boards"
+              action="New board"
+              disabled={ready === null || readOnly}
+              onCreate={createBoard}
+            />
+          </div>
+          {ready !== null && boards.length === 0 && (
+            <p className="px-1.5 pb-1 text-sm text-muted">No boards yet.</p>
+          )}
+          {boards.length > 0 && (
+            <nav aria-label="Boards">
+              <ul className="space-y-0.5">
+                {boards.map((board) => (
+                  <li key={board.id} className="kp-enter">
+                    <Link
+                      to="/w/$workspaceId/b/$docId"
+                      params={{ workspaceId, docId: board.id }}
+                      className={LINK_CLASS}
+                    >
+                      {board.title === '' ? 'Untitled board' : board.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          <WorkspaceSync workspaceId={workspaceId} />
+        </aside>
+        <div className="kp-note-panel min-w-0">
+          <Outlet />
         </div>
-        {ready !== null && boards.length === 0 && (
-          <p className="px-1.5 pb-1 text-sm text-muted">No boards yet.</p>
-        )}
-        {boards.length > 0 && (
-          <nav aria-label="Boards">
-            <ul className="space-y-0.5">
-              {boards.map((board) => (
-                <li key={board.id} className="kp-enter">
-                  <Link
-                    to="/w/$workspaceId/b/$docId"
-                    params={{ workspaceId, docId: board.id }}
-                    className={LINK_CLASS}
-                  >
-                    {board.title === '' ? 'Untitled board' : board.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-        <WorkspaceSync workspaceId={workspaceId} />
-      </aside>
-      <div className="kp-note-panel min-w-0">
-        <Outlet />
       </div>
-    </div>
+    </SearchProvider>
   );
 }
 

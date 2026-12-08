@@ -1,11 +1,12 @@
 import { ensureNoteMeta, type DocEntry } from '@knitpad/shared';
-import { useParams, useRouteContext } from '@tanstack/react-router';
+import { useNavigate, useParams, useRouteContext, useSearch } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import type * as Y from 'yjs';
 import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
 import { useDocAwareness } from '../../lib/sync/presence.ts';
 import { useLocalAutoVersions, useVersionSource } from '../../lib/versions/use-versions.ts';
+import { useSearchSession } from '../search/search-context.ts';
 import { noteDocName, workspaceDocName } from '../workspace/default-workspace.ts';
 import { ReadOnlyNotice } from '../share/read-only-notice.tsx';
 import { useWorkspaceEntries } from '../workspace/use-workspace-entries.ts';
@@ -52,6 +53,9 @@ function OpenNote({
   const ready = note.status === 'ready' ? note.doc : null;
   const { title, createdAt } = entry;
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
+  const { block } = useSearch({ from: '/w/$workspaceId/n/$docId' });
+  const navigate = useNavigate({ from: '/w/$workspaceId/n/$docId' });
+  const search = useSearchSession();
   // Local-only notes keep their own versions; the server keeps synced ones' (D54).
   const autoVersionsFailed = useLocalAutoVersions(sync, noteName, ready, !readOnly);
   const versions = useVersionSource(sync, noteName, ready);
@@ -60,6 +64,14 @@ function OpenNote({
     // A viewer's writes would never sync (the server drops them), so a viewer writes nothing.
     if (ready !== null && !readOnly) ensureNoteMeta(ready, { title, createdAt }, LOCAL_ORIGIN);
   }, [ready, title, createdAt, readOnly]);
+
+  useEffect(() => {
+    // Every change, local or remote, re-indexes the note for search once it settles (M6, D58).
+    if (ready === null || search === null) return;
+    const changed = (): void => search.noteChanged(entry.id);
+    ready.on('update', changed);
+    return () => ready.off('update', changed);
+  }, [ready, search, entry.id]);
 
   return (
     <article aria-labelledby="note-title" className="space-y-4">
@@ -93,6 +105,11 @@ function OpenNote({
           awareness={awareness}
           readOnly={readOnly}
           versions={versions}
+          jumpTo={block ?? null}
+          onJumped={() => {
+            // The block is shown; drop it from the address, so choosing it again jumps again.
+            void navigate({ search: {}, replace: true, viewTransition: false });
+          }}
         />
       )}
     </article>

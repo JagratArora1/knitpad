@@ -1,0 +1,178 @@
+{
+  "description": "A small labelled set for M6 box 6 (D58): notes of a typical knitpad user, and questions written the way a person would ask them, mostly without the note's own words. Each query lists the blocks that answer it as [note id, block number]. Written for this project; not taken from a public dataset.",
+  "notes": [
+    {
+      "id": "weekly-sync",
+      "title": "Weekly product sync",
+      "blocks": [
+        "Attendees: Priya, Tomás, Wen and me.",
+        "The launch review moved to Thursday afternoon because design needs two more days for onboarding.",
+        "Pricing for teams is still open; finance wants a seat-based plan, sales prefers flat tiers.",
+        "Action: Tomás drafts the release checklist and shares it by Wednesday.",
+        "Next sync is on Monday at 10."
+      ]
+    },
+    {
+      "id": "trip-lisbon",
+      "title": "Lisbon trip",
+      "blocks": [
+        "Flights: out on the 14th at 7:05 from Gatwick, back on the 19th in the evening.",
+        "Hotel in Alfama, check-in after 3 pm, the booking reference is in my email.",
+        "Things to try: pastéis de nata in Belém, the tram 28 ride, a fado evening.",
+        "Pack a power adapter, comfortable shoes and a light jacket for the windy evenings.",
+        "Budget about 600 euros, not counting flights."
+      ]
+    },
+    {
+      "id": "sourdough",
+      "title": "Sourdough notes",
+      "blocks": [
+        "Feed the starter twice a day with equal weights of flour and water.",
+        "Autolyse for 45 minutes before adding salt.",
+        "Bulk fermentation took six hours at 22 degrees; the dough had grown by half.",
+        "Bake at 250 degrees with the lid on for 20 minutes, then 25 minutes uncovered.",
+        "The crumb was too tight last time; next time try more water, around 75 percent."
+      ]
+    },
+    {
+      "id": "sync-bugs",
+      "title": "Sync server bugs",
+      "blocks": [
+        "Reconnecting after the laptop sleeps sometimes leaves the status pill stuck on Connecting.",
+        "Large pastes over 2 MB are rejected by the server's message size limit without telling the user.",
+        "Two tabs open on the same note both save versions every few minutes.",
+        "The health endpoint returns 200 even when the database file is read-only.",
+        "Load test: 200 clients editing one board kept p95 latency under 80 ms."
+      ]
+    },
+    {
+      "id": "interview-prep",
+      "title": "Interview prep",
+      "blocks": [
+        "Explain how CRDTs converge without a central server, with the board example.",
+        "Prepare a story about a time I disagreed with a design decision and what happened.",
+        "Review the browser rendering pipeline: style, layout, paint and compositing.",
+        "Questions to ask them: how they measure frontend performance and who owns accessibility.",
+        "Bring the offline demo on the laptop, in case the venue's wifi is bad."
+      ]
+    },
+    {
+      "id": "garden",
+      "title": "Garden plan",
+      "blocks": [
+        "Tomatoes go in the sunniest bed by the fence after the last frost.",
+        "Water the seedlings every morning, less once they are established.",
+        "Slugs ate the lettuce again; try copper tape around the raised bed.",
+        "Order compost and two bags of bark mulch in March.",
+        "The apple tree needs pruning in winter while it is dormant."
+      ]
+    },
+    {
+      "id": "reading",
+      "title": "Reading list",
+      "blocks": [
+        "Designing Data-Intensive Applications: chapters on replication and consistency.",
+        "A novel for the holidays, something light, maybe a detective story.",
+        "Local-first software, the essay by Ink & Switch, on owning your data.",
+        "Finish the book on habits before starting anything new."
+      ]
+    },
+    {
+      "id": "move",
+      "title": "Moving house",
+      "blocks": [
+        "The removal van is booked for Saturday the 3rd, arriving between 8 and 10.",
+        "Tell the bank, the dentist and the council about the new address.",
+        "Measure the bedroom before buying a wardrobe; the alcove is narrow.",
+        "Read the electricity and water meters on the day we leave and photograph them.",
+        "Cancel the old broadband contract a month in advance."
+      ]
+    },
+    {
+      "id": "fitness",
+      "title": "Training plan",
+      "blocks": [
+        "Run three times a week: one long slow run, one tempo, one easy.",
+        "Stretch hamstrings and calves after every run; the left knee aches otherwise.",
+        "Half marathon on the 12th of April, aiming for under two hours.",
+        "Strength work on Tuesdays: squats, lunges and planks."
+      ]
+    },
+    {
+      "id": "budget",
+      "title": "Household budget",
+      "blocks": [
+        "Rent and bills are about 1,450 a month.",
+        "Groceries came to 380 last month, a bit over the plan.",
+        "Put 300 a month into the savings account for the summer holiday.",
+        "The car insurance renewal is due in June; compare quotes before then."
+      ]
+    }
+  ],
+  "queries": [
+    { "query": "when is the launch review meeting", "relevant": [["weekly-sync", 1]] },
+    { "query": "who is writing the release checklist", "relevant": [["weekly-sync", 3]] },
+    {
+      "query": "how should we charge teams for the product",
+      "relevant": [["weekly-sync", 2]]
+    },
+    { "query": "what time does my flight leave", "relevant": [["trip-lisbon", 0]] },
+    { "query": "where are we staying in Portugal", "relevant": [["trip-lisbon", 1]] },
+    { "query": "what to bring in the suitcase", "relevant": [["trip-lisbon", 3]] },
+    { "query": "how hot should the oven be for bread", "relevant": [["sourdough", 3]] },
+    {
+      "query": "why was the loaf so dense inside",
+      "relevant": [["sourdough", 4]]
+    },
+    { "query": "how often to feed the yeast culture", "relevant": [["sourdough", 0]] },
+    {
+      "query": "the app is stuck reconnecting after the computer wakes up",
+      "relevant": [["sync-bugs", 0]]
+    },
+    { "query": "pasting a lot of text fails", "relevant": [["sync-bugs", 1]] },
+    {
+      "query": "results of the performance test with many users",
+      "relevant": [["sync-bugs", 4]]
+    },
+    {
+      "query": "talk about a conflict with a colleague",
+      "relevant": [["interview-prep", 1]]
+    },
+    {
+      "query": "what questions should I ask the interviewer",
+      "relevant": [["interview-prep", 3]]
+    },
+    {
+      "query": "how does the browser draw a page",
+      "relevant": [["interview-prep", 2]]
+    },
+    { "query": "pests eating my vegetables", "relevant": [["garden", 2]] },
+    { "query": "when to cut back the fruit tree", "relevant": [["garden", 4]] },
+    { "query": "where to plant the tomatoes", "relevant": [["garden", 0]] },
+    { "query": "book about databases and distributed systems", "relevant": [["reading", 0]] },
+    {
+      "query": "something easy to read over Christmas",
+      "relevant": [["reading", 1]]
+    },
+    { "query": "when do the movers come", "relevant": [["move", 0]] },
+    {
+      "query": "who needs to know our new address",
+      "relevant": [["move", 1]]
+    },
+    { "query": "stop the old internet provider", "relevant": [["move", 4]] },
+    { "query": "my knee hurts after running", "relevant": [["fitness", 1]] },
+    { "query": "race goal time", "relevant": [["fitness", 2]] },
+    { "query": "how much do we spend on food", "relevant": [["budget", 1]] },
+    {
+      "query": "saving money for the vacation",
+      "relevant": [["budget", 2]]
+    },
+    {
+      "query": "notes on how replicas agree without a server",
+      "relevant": [
+        ["interview-prep", 0],
+        ["reading", 0]
+      ]
+    }
+  ]
+}
