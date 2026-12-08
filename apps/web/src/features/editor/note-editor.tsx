@@ -5,7 +5,7 @@ import type * as Y from 'yjs';
 import type { VersionSource } from '../../lib/versions/version-source.ts';
 import { restoreNoteVersion } from '../history/note-version.ts';
 import { VersionHistory } from '../history/version-history.tsx';
-import { NoteVersionPreview } from '../history/version-previews.tsx';
+import { NoteVersionPreview } from '../history/note-version-preview.tsx';
 import { jumpToBlock, textBlockRange } from './block-jump.ts';
 import { PeopleInNote } from './people-in-note.tsx';
 import { noteExtensions } from './extensions.ts';

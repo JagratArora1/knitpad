@@ -197,12 +197,13 @@ Planned proof (results will be published here only once measured):
   latency, and bundle size, measured and published with machine details (M7).
 - **Accessibility:** axe on every route and dialog plus a documented keyboard and screen-reader pass (M7).
 
-| Metric                                         | Result           |
-| ---------------------------------------------- | ---------------- |
-| 10k-block doc, open to editable                | not measured yet |
-| Remote edit latency p95 (localhost / deployed) | not measured yet |
-| Initial JS (gzip)                              | not measured yet |
-| axe violations                                 | not measured yet |
+| Metric                                         | Result                                                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 10k-block doc, open to editable (median, p95)  | 2.56 s, 2.85 s: misses the 1.5 s target ([result](bench/results/large-note-local-2026-12-08.json), D59) |
+| 10k-block doc, keystroke to paint p95          | 134.7 ms: misses the 50 ms target (same file); a 1k-block doc: 23.3 ms                                  |
+| Remote edit latency p95 (localhost / deployed) | not measured yet                                                                                        |
+| Initial JS (gzip)                              | 180.7 kB, budget 200 kB, enforced in CI ([result](bench/results/bundle-size-2026-12-08.json))           |
+| axe violations                                 | not measured yet                                                                                        |
 
 ## Roadmap
 

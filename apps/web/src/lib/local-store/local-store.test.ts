@@ -146,6 +146,34 @@ describe('LocalStore reference counting', () => {
     expect(spy.destroyed).toEqual([NOTE]);
   });
 
+  it('syncs a doc only once an open asks for it, and stops syncing when it closes', async () => {
+    const attached: string[] = [];
+    const detached: string[] = [];
+    const store = createLocalStore(undefined, {
+      attach: (name) => {
+        attached.push(name);
+        return () => detached.push(name);
+      },
+    });
+    // The search indexer's open (M7, D59): from this device only.
+    const background = store.openDoc(NOTE, { sync: false });
+    await background.whenSynced;
+    await Promise.resolve();
+    expect(attached).toEqual([]);
+
+    // The editor opens the same doc: now it syncs, once, however many views share it.
+    const editor = store.openDoc(NOTE);
+    const again = store.openDoc(NOTE);
+    await editor.whenSynced;
+    await Promise.resolve();
+    expect(attached).toEqual([NOTE]);
+
+    await Promise.all([editor.destroy(), again.destroy()]);
+    expect(detached).toEqual([]);
+    await background.destroy();
+    expect(detached).toEqual([NOTE]);
+  });
+
   it('reports a storage that cannot open through whenSynced, and still closes cleanly', async () => {
     const failing: PersistenceFactory = () => ({
       whenSynced: Promise.reject(new Error('IndexedDB is unavailable')),

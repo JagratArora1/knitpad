@@ -1289,3 +1289,75 @@ revoked`; other members' connections are untouched.
   recall@1 0.875, MRR@5 0.94. The fixture is small and written for this project: a check that the
   model and the chunking work, not a general benchmark.
 - **No new dependencies.**
+
+## D59. M7's pull requests, a large note measured, lazy routes, and a bundle budget without a tool
+
+- **Date:** 2026-12-08
+- **Context:** M7 boxes 1 to 3: measure a 10,000-block note, split the bundle so the editor, the
+  board and search load lazily, and enforce a bundle budget in CI.
+- **Pull requests:** `m7/perf` (boxes 1 to 3), `m7/sync` (boxes 4 and 5: the N-client latency
+  benchmark and the per-connection rate limit), `m7/a11y` (boxes 6 to 8: axe everywhere, the
+  keyboard and screen-reader checklist with reduced motion, the README results table, and the
+  acceptance). Box 7's NVDA pass needs Jagrat.
+- **The large note** (`lib/test-hook/large-note.ts`): seeded prose, a heading every 25 blocks and a
+  three-item list every 40, written into the note's Y.Doc in transactions of 100 blocks, as the
+  editor's binding lays it out (a unit test checks that the chunker reads it as that many blocks).
+  The test hook's `seedLargeNote` stores it in IndexedDB like any note. `npm run bench:large-note`
+  (`bench/large-note.ts`) opens it in a fresh page five times per size on a local-only build and
+  records two numbers: **open**, from navigation start to the editor holding the whole note,
+  editable, after the next paint (a MutationObserver waits for the end marker, then a frame and a
+  task); and **keystroke to paint**, from each `keydown` event's time stamp to the paint after it,
+  46 keys typed 60 ms apart in the middle of the note. Page-side timing rather than Playwright
+  tracing: a trace adds its own overhead, and these two timestamps are the definitions.
+- **Results** (`bench/results/large-note-local-2026-12-08.json`, Edge 158 headless, i5-10310U,
+  16 GB, after the split below):
+
+  | Blocks | Open, median (p95)  | Keystroke to paint, median (p95) |
+  | ------ | ------------------- | -------------------------------- |
+  | 1,000  | 681 ms (845 ms)     | 18.2 ms (23.3 ms)                |
+  | 10,000 | 2,559 ms (2,849 ms) | 88.8 ms (134.7 ms)               |
+
+  The 1,000-block note is within both targets. The 10,000-block note misses both (ARCHITECTURE: open
+  under 1.5 s, keystroke p95 under 50 ms), by about 1.7 times and 2.7 times. Five runs is few for a
+  p95 of the open time: with five samples it is the slowest run. Before the split, the same
+  benchmark gave 896 ms and 2,792 ms open medians; runs vary by a few hundred milliseconds on this
+  laptop, so the split isn't claimed as an open-time gain.
+
+- **Why 10,000 blocks is slow, and what was tried:** a CPU profile of one keystroke in the 10k
+  note spends about 25 ms in script (y-prosemirror diffing the fragment, ProseMirror's view update,
+  TipTap's selectors) and the rest in style, layout and paint over one very tall editable element.
+  `content-visibility: auto` on the blocks made it worse (the browser checked 10,000 elements'
+  intersections on every frame, 3.2 s in one profile); `contain: content` changed nothing
+  measurable. Both were reverted. ProseMirror renders the whole document into one contenteditable,
+  so the editor can't be virtualised the way a list can; getting under the targets would mean
+  paging the note into several editors or a different editor, which is not worth it for notes this
+  long. The targets stay in ARCHITECTURE as targets; the README reports the misses.
+- **No list virtualisation:** the measured problem is the one long editable document. A sidebar or
+  a board column with hundreds of entries wasn't measured; it stays unvirtualised until a
+  measurement shows a need (virtualising would also hide off-screen entries from find-in-page).
+- **Lazy routes:** the note and board routes use TanStack Router's `lazyRouteComponent`, so the
+  editor (TipTap, ProseMirror, y-prosemirror) and the board (drag and drop) are separate chunks,
+  fetched when a note or board first opens; the router waits for the chunk before the view
+  transition. The note's version preview moved to its own file, so a board no longer pulls in the
+  editor for its history. The service worker precaches every chunk, so later and offline visits
+  load them from the device. The search worker was already its own chunk (D56). Component tests
+  that render the app import both routes first (`test/lazy-routes.ts`): a cold import of the editor
+  in jsdom can take longer than Testing Library's one-second wait.
+- **Providers connect only for open docs:** the local store now syncs a doc only once an open asks
+  for it. The search indexer opens notes with `{ sync: false }`, so indexing a workspace no longer
+  connects every note to the server for a moment; a note open in the editor syncs as before.
+- **Bundle budget, and no bundle-size dependency:** neither `size-limit` nor
+  `rollup-plugin-visualizer`. The budget that matters is what the first load downloads: the entry
+  script and everything index.html preloads or it imports statically. `scripts/check-bundle.mjs`
+  (already run by `npm run check` after the build, for the test hook) now reads index.html, follows
+  static imports through the built chunks, gzips them with Node's zlib, and fails over budget. It
+  also measures what the note editor, the board and the search worker each add. A tool would add a
+  dependency tree (size-limit brings its own bundler plugins) to measure something else, or only
+  draw a picture. Budgets in gzipped kB: initial JS 200 (ARCHITECTURE's target), initial CSS 12,
+  note editor 160, board 22, search worker 18: the last four about 10% above their size today, so
+  a real regression fails CI and noise doesn't. `node scripts/check-bundle.mjs --save` writes the
+  sizes to `bench/results/bundle-size-<date>.json`.
+- **Sizes** (`bench/results/bundle-size-2026-12-08.json`): initial JS 180.7 kB (one chunk of
+  337 kB before the split), initial CSS 9.7 kB; the note editor adds 146.9 kB, the board 18.7 kB,
+  the search worker 14.7 kB (its model and WebAssembly, about 20 MB, only when search first runs).
+- **No new dependencies.**

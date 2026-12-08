@@ -3,12 +3,13 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { StrictMode } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { createLocalStore } from '../../lib/local-store/index.ts';
 import { memoryPersistence } from '../../lib/local-store/memory-persistence.ts';
 import { createAppRouter } from '../../router.tsx';
 import { Board } from './board.tsx';
+import { preloadLazyRoutes } from '../../test/lazy-routes.ts';
 
 const WORKSPACE = 'workspace-test-01';
 
@@ -50,6 +51,9 @@ beforeEach(() => {
 });
 
 // Many keystrokes through user-event: well past 5 s when the whole suite runs in parallel.
+
+beforeAll(preloadLazyRoutes);
+
 describe('board', { timeout: 15_000 }, () => {
   it('is created from the sidebar, starts empty, and lists itself by its title', async () => {
     const user = userEvent.setup();

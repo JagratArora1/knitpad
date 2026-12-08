@@ -29,6 +29,7 @@
     "check:bundle": "node scripts/check-bundle.mjs",
     "check:all": "npm run check && npm run test:e2e",
     "bench:embedding": "node bench/embedding-spike.ts",
+    "bench:large-note": "node bench/large-note.ts",
     "bench:reconnect": "node bench/reconnect-sync.ts",
     "bench:relevance": "node bench/search-relevance.ts",
     "bench:search": "node bench/search-top-k.ts",

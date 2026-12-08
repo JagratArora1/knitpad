@@ -3,7 +3,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { Editor } from '@tiptap/core';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { createLocalStore } from '../../lib/local-store/index.ts';
 import { memoryPersistence } from '../../lib/local-store/memory-persistence.ts';
@@ -12,6 +12,7 @@ import { noteExtensions } from '../editor/extensions.ts';
 import { noteDocName, workspaceDocName } from '../workspace/default-workspace.ts';
 import { fakeSearchWorker } from './fake-search-worker.ts';
 import { SEARCH_ENABLED_KEY } from './search-session.ts';
+import { preloadLazyRoutes } from '../../test/lazy-routes.ts';
 
 const WORKSPACE = 'workspace-test-01';
 const NOTE = 'note-plans-0001';
@@ -67,6 +68,8 @@ async function renderApp() {
   render(<RouterProvider router={router} />);
   return { router, worker };
 }
+
+beforeAll(preloadLazyRoutes);
 
 describe('search palette', () => {
   it('opens with Ctrl+K, finds by meaning, and opens the note at the block', async () => {

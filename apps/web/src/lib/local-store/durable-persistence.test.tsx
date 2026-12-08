@@ -2,11 +2,12 @@ import 'fake-indexeddb/auto';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppRouter } from '../../router.tsx';
 import { durablePersistence, type PersistableStorage } from './durable-persistence.ts';
 import { createLocalStore, type PersistenceFactory } from './local-store.ts';
 import { memoryPersistence } from './memory-persistence.ts';
+import { preloadLazyRoutes } from '../../test/lazy-routes.ts';
 
 const NOTE = 'ws/workspace-01/note/note-0001';
 
@@ -30,6 +31,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+beforeAll(preloadLazyRoutes);
 
 describe('durablePersistence', () => {
   it('uses IndexedDB when it opens, and reports persistent storage', async () => {

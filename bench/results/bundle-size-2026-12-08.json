@@ -1,0 +1,47 @@
+{
+  "benchmark": "bundle-size",
+  "description": "Gzipped JavaScript of the production web build: what the first page load needs, and what each lazily loaded part adds (scripts/check-bundle.mjs)",
+  "date": "2026-12-08T10:16:20.545Z",
+  "unit": "kB (1,000 bytes), gzip at zlib’s default level",
+  "notes": [
+    "initial: the entry script and the chunks index.html preloads, with everything they import statically. initialCss: the stylesheets index.html links.",
+    "note-page, board-page, search.worker: the chunks that part imports statically, less those already in initial. The search model and the WebAssembly runtime (about 20 MB gzipped, D56) are fetched only when search first runs and are not counted here."
+  ],
+  "results": {
+    "initial": {
+      "kB": 180.7,
+      "budgetKb": 200
+    },
+    "initialCss": {
+      "kB": 9.7,
+      "budgetKb": 12
+    },
+    "note-page": {
+      "kB": 146.9,
+      "budgetKb": 160
+    },
+    "board-page": {
+      "kB": 18.7,
+      "budgetKb": 22
+    },
+    "search.worker": {
+      "kB": 14.7,
+      "budgetKb": 18
+    }
+  },
+  "chunks": {
+    "initial": [
+      "index-LvAVf-Ev.js",
+      "rolldown-runtime-WkwZ5CU-.js",
+      "use-workspace-role-cgAURbxg.js"
+    ],
+    "note-page": ["note-page-s23pN3a0.js", "unreadable-version-D2Yak6-i.js"],
+    "board-page": ["board-page-CFAmSQTD.js", "unreadable-version-D2Yak6-i.js"],
+    "search.worker": ["search.worker-C545R_h1.js"]
+  },
+  "machine": {
+    "platform": "win32 10.0.26300",
+    "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz",
+    "node": "v24.22.1"
+  }
+}

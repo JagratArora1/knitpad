@@ -1,13 +1,16 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createAppRouter } from '../router.tsx';
 import { CONTACT_URL, PRIVACY_UPDATED } from './privacy.tsx';
+import { preloadLazyRoutes } from '../test/lazy-routes.ts';
 
 function renderAt(path: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
   return render(<RouterProvider router={router} />);
 }
+
+beforeAll(preloadLazyRoutes);
 
 describe('app shell', () => {
   it('renders the start page with a level-1 heading, a skip link and labelled navigation', async () => {

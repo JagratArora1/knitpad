@@ -17,7 +17,7 @@ import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import type { VersionSource } from '../../lib/versions/version-source.ts';
 import { restoreBoardVersion } from '../history/board-version.ts';
 import { VersionHistory } from '../history/version-history.tsx';
-import { BoardVersionPreview } from '../history/version-previews.tsx';
+import { BoardVersionPreview } from '../history/board-version-preview.tsx';
 import { BoardColumn } from './board-column.tsx';
 import {
   ANNOUNCE,

@@ -46,7 +46,9 @@ export function createNoteIndexer(options: {
     const entry = readDocEntry(workspace, noteId);
     if (entry === null || entry.kind !== 'note' || entry.deletedAt !== null) return;
     const docName = noteDocName(workspaceId, noteId);
-    const handle = localStore.openDoc(docName);
+    // From this device only: indexing a note doesn't connect it to the sync server (M7, D59). A
+    // note open in the editor is synced there, and its changes reach the indexer through it.
+    const handle = localStore.openDoc(docName, { sync: false });
     let chunks;
     try {
       await handle.whenSynced;

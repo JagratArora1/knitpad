@@ -147,11 +147,11 @@ Install at start: `@huggingface/transformers` (4.x). (D56: `onnxruntime-web` and
 
 **Goal:** published, reproducible numbers and a clean accessibility audit.
 
-Install at start: `@axe-core/playwright`; a bundle-size tool (decide: `size-limit` or `rollup-plugin-visualizer`).
+Install at start: `@axe-core/playwright`; a bundle-size tool (decide: `size-limit` or `rollup-plugin-visualizer`). Decided: neither, a script (D59).
 
-- [ ] 10k-block document generator; measure open-to-editable and keystroke-to-paint (Playwright tracing + `performance.mark`), 5 runs, median and p95.
-- [ ] Lazy loading: route-level code splitting (editor, board, search worker); providers connect only for open docs; virtualise long lists if the measurements say so.
-- [ ] Bundle budget: measure, then enforce a budget in CI (fail on regression).
+- [x] 10k-block document generator; measure open-to-editable and keystroke-to-paint (Playwright tracing + `performance.mark`), 5 runs, median and p95.
+- [x] Lazy loading: route-level code splitting (editor, board, search worker); providers connect only for open docs; virtualise long lists if the measurements say so.
+- [x] Bundle budget: measure, then enforce a budget in CI (fail on regression).
 - [ ] Sync latency benchmark with N clients (local and, after M8, deployed).
 - [ ] Rate limit per connection on the sync server (messages/second), with tests.
 - [ ] axe on every route, dialog and state (editor, board, share, history, search): zero violations, enforced in e2e.

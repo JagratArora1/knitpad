@@ -2,11 +2,12 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createLocalStore } from '../../lib/local-store/index.ts';
 import { memoryPersistence } from '../../lib/local-store/memory-persistence.ts';
 import { createAppRouter } from '../../router.tsx';
 import { DEFAULT_WORKSPACE_KEY } from './default-workspace.ts';
+import { preloadLazyRoutes } from '../../test/lazy-routes.ts';
 
 const WORKSPACE = 'workspace-test-01';
 
@@ -27,6 +28,8 @@ function renderApp(path: string, data: Map<string, Uint8Array[]> = new Map()) {
 beforeEach(() => {
   localStorage.clear();
 });
+
+beforeAll(preloadLazyRoutes);
 
 describe('start page', () => {
   it('creates a default workspace once and links to it', async () => {

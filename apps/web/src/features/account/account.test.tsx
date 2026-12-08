@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   AccountApiError,
   type AccountApi,
@@ -13,6 +13,7 @@ import { createLocalStore } from '../../lib/local-store/index.ts';
 import { memoryPersistence } from '../../lib/local-store/memory-persistence.ts';
 import { createAppRouter } from '../../router.tsx';
 import { initials } from './initials.ts';
+import { preloadLazyRoutes } from '../../test/lazy-routes.ts';
 
 const ADA = { id: 'user-ada', email: 'ada@example.test', name: 'Ada Lovelace' };
 const WORKSPACE = 'workspace-test-01';
@@ -88,6 +89,8 @@ async function renderApp(path: string, session: SessionInfo) {
 afterEach(() => {
   localStorage.clear();
 });
+
+beforeAll(preloadLazyRoutes);
 
 describe('sign in', () => {
   it('signs in with email and password and goes where the person was headed', async () => {

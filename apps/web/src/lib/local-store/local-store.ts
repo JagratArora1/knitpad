@@ -52,12 +52,19 @@ export interface DocHandle {
   destroy(): Promise<void>;
 }
 
+export interface OpenOptions {
+  /** Whether this view needs the doc synced with the server. Default true. */
+  readonly sync?: boolean;
+}
+
 export interface LocalStore {
   /**
    * Opens a doc by name. Every open of the same name shares one Y.Doc and one storage connection
-   * until all of its handles are destroyed.
+   * until all of its handles are destroyed. The doc syncs (when the store has `attach`) once any
+   * open asks for it: `{ sync: false }` opens it from this device only, for background work such
+   * as the search indexer (M7, D59), and leaves it syncing if another view already made it sync.
    */
-  openDoc(name: string): DocHandle;
+  openDoc(name: string, options?: OpenOptions): DocHandle;
   /** Names of the docs currently open, for diagnostics and tests. */
   openNames(): string[];
   /**
@@ -74,6 +81,8 @@ interface Entry {
   refs: number;
   /** Set while the last handle is released but the doc is not closed yet (see `closeDelayMs`). */
   pendingClose?: { timer: ReturnType<typeof setTimeout>; done: () => void };
+  /** Set once an open asked for sync: it starts after the stored state loads, and runs to close. */
+  syncRequested?: boolean;
   /** Stops syncing this doc, once `attach` has started it. */
   detach?: () => void;
   closed?: boolean;
@@ -100,38 +109,42 @@ export function createLocalStore(
   const closeDelayMs = options.closeDelayMs ?? 0;
   const entries = new Map<string, Entry>();
 
-  function acquire(name: string): Entry {
-    const existing = entries.get(name);
-    if (existing !== undefined) {
-      existing.refs += 1;
-      if (existing.pendingClose !== undefined) {
-        clearTimeout(existing.pendingClose.timer);
-        existing.pendingClose.done();
-        delete existing.pendingClose;
-      }
-      return existing;
-    }
-    const doc = new Y.Doc();
-    const persistence = createPersistence(name, doc);
-    const whenSynced = persistence.whenSynced.then(() => undefined);
-    // Callers observe the rejection through `whenSynced`; this keeps an unobserved one from being
-    // reported as unhandled while the first caller is still mounting.
-    whenSynced.catch(() => undefined);
-    const entry: Entry = { doc, persistence, whenSynced, refs: 1 };
-    entries.set(name, entry);
+  function requestSync(name: string, entry: Entry): void {
     const attach = options.attach;
-    if (attach !== undefined) {
-      // Sync starts after IndexedDB has loaded the doc, so the first exchange with the server only
-      // sends what the server lacks (ARCHITECTURE, Connect, authenticate, sync).
-      void whenSynced.then(
-        () => {
-          if (entry.closed !== true) entry.detach = attach(name, doc);
-        },
-        () => {
-          // Storage failed to open: the durable persistence falls back first; nothing to sync here.
-        },
-      );
+    if (attach === undefined || entry.syncRequested === true) return;
+    entry.syncRequested = true;
+    // Sync starts after IndexedDB has loaded the doc, so the first exchange with the server only
+    // sends what the server lacks (ARCHITECTURE, Connect, authenticate, sync).
+    void entry.whenSynced.then(
+      () => {
+        if (entry.closed !== true) entry.detach = attach(name, entry.doc);
+      },
+      () => {
+        // Storage failed to open: the durable persistence falls back first; nothing to sync here.
+      },
+    );
+  }
+
+  function acquire(name: string, sync: boolean): Entry {
+    let entry = entries.get(name);
+    if (entry !== undefined) {
+      entry.refs += 1;
+      if (entry.pendingClose !== undefined) {
+        clearTimeout(entry.pendingClose.timer);
+        entry.pendingClose.done();
+        delete entry.pendingClose;
+      }
+    } else {
+      const doc = new Y.Doc();
+      const persistence = createPersistence(name, doc);
+      const whenSynced = persistence.whenSynced.then(() => undefined);
+      // Callers observe the rejection through `whenSynced`; this keeps an unobserved one from
+      // being reported as unhandled while the first caller is still mounting.
+      whenSynced.catch(() => undefined);
+      entry = { doc, persistence, whenSynced, refs: 1 };
+      entries.set(name, entry);
     }
+    if (sync) requestSync(name, entry);
     return entry;
   }
 
@@ -160,8 +173,8 @@ export function createLocalStore(
   }
 
   return {
-    openDoc(name) {
-      const entry = acquire(name);
+    openDoc(name, openOptions) {
+      const entry = acquire(name, openOptions?.sync ?? true);
       let released: Promise<void> | undefined;
       return {
         doc: entry.doc,

@@ -4,6 +4,7 @@ export {
   type DocHandle,
   type LocalStore,
   type LocalStoreOptions,
+  type OpenOptions,
   type Persistence,
   type PersistenceFactory,
 } from './local-store.ts';

@@ -3,11 +3,10 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   notFound,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { BoardPage } from './features/board/board-page.tsx';
-import { NotePage } from './features/editor/note-page.tsx';
 import { ResetPasswordPage } from './features/account/reset-password-page.tsx';
 import { SignInPage } from './features/account/sign-in-page.tsx';
 import { SignUpPage } from './features/account/sign-up-page.tsx';
@@ -42,6 +41,11 @@ import { RootLayout } from './routes/root-layout.tsx';
  *   /sign-in, /sign-up         accounts (M4); /verify-email and /reset-password take emailed links
  *   /w/$workspaceId/b/$docId   kanban board (M4)
  *   /s/$token                  opens a share link (M4, D50)
+ *
+ * The note editor and the board load on first use, each in its own chunk (M7, D59): the app's
+ * first load carries the shell, the start page and the workspace, not ProseMirror or drag and
+ * drop. The service worker precaches every chunk, so a later visit, or one offline, loads them
+ * from this device.
  */
 export interface RouterContext {
   localStore: LocalStore;
@@ -109,7 +113,7 @@ const noteRoute = createRoute({
     const block = Number(search['block']);
     return Number.isSafeInteger(block) && block >= 0 ? { block } : {};
   },
-  component: NotePage,
+  component: lazyRouteComponent(() => import('./features/editor/note-page.tsx'), 'NotePage'),
 });
 
 const signInRoute = createRoute({
@@ -146,7 +150,7 @@ const boardRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!isValidId(params.docId)) throw notFound();
   },
-  component: BoardPage,
+  component: lazyRouteComponent(() => import('./features/board/board-page.tsx'), 'BoardPage'),
 });
 
 const privacyRoute = createRoute({

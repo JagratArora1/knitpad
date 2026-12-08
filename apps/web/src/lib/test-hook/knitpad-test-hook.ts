@@ -1,4 +1,11 @@
-import { formatDocName, isValidId, NOTE_FIELDS } from '@knitpad/shared';
+import {
+  addDocEntry,
+  createId,
+  ensureNoteMeta,
+  formatDocName,
+  isValidId,
+  NOTE_FIELDS,
+} from '@knitpad/shared';
 import * as Y from 'yjs';
 import type { Device, LoadStats, TextKind } from '../../features/search/embedder.ts';
 import { startEmbeddingWorker } from '../../features/search/embedding-worker.ts';
@@ -6,6 +13,7 @@ import { CANDIDATE_MODELS, type WeightsKind } from '../../features/search/models
 import { LOCAL_ORIGIN } from '../crdt/origins.ts';
 import type { LocalStore } from '../local-store/index.ts';
 import type { SyncState, SyncStatusSource } from '../sync/sync-client.ts';
+import { fillLargeNote } from './large-note.ts';
 import {
   searchBench,
   searchProbe,
@@ -44,6 +52,16 @@ export interface KnitpadTestHook {
   readonly searchProbe: (options: SearchProbeOptions) => Promise<SearchProbe>;
   /** The 10k-chunk search benchmark (bench/search-top-k.ts; search-probes.ts). */
   readonly searchBench: (options: SearchBenchOptions) => Promise<SearchBench>;
+  /**
+   * Adds a note of `blocks` generated text blocks to a workspace on this device, stored as the app
+   * stores notes (M7 box 1, D59; large-note.ts), and returns its id.
+   */
+  readonly seedLargeNote: (options: {
+    workspaceId: string;
+    blocks: number;
+    seed: number;
+    title: string;
+  }) => Promise<string>;
 }
 
 export interface EmbeddingProbeOptions {
@@ -171,6 +189,23 @@ export function createTestHook(options: {
     },
     searchProbe,
     searchBench,
+    async seedLargeNote({ workspaceId, blocks, seed, title }) {
+      const docId = createId();
+      const createdAt = Date.now();
+      const workspace = options.localStore.openDoc(
+        formatDocName({ workspaceId, kind: 'workspace', docId: workspaceId }),
+      );
+      const note = options.localStore.openDoc(formatDocName({ workspaceId, kind: 'note', docId }));
+      try {
+        await Promise.all([workspace.whenSynced, note.whenSynced]);
+        ensureNoteMeta(note.doc, { title, createdAt }, LOCAL_ORIGIN);
+        fillLargeNote(note.doc, { blocks, seed, origin: LOCAL_ORIGIN });
+        addDocEntry(workspace.doc, { id: docId, kind: 'note', title, createdAt }, LOCAL_ORIGIN);
+      } finally {
+        await Promise.all([workspace.destroy(), note.destroy()]);
+      }
+      return docId;
+    },
   };
 }
 

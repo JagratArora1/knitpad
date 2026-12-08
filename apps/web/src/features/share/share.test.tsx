@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   AccountApiError,
   type AccountApi,
@@ -14,6 +14,7 @@ import { createLocalStore } from '../../lib/local-store/index.ts';
 import { memoryPersistence } from '../../lib/local-store/memory-persistence.ts';
 import { createShareGrants } from '../../lib/share/share-grants.ts';
 import { createAppRouter } from '../../router.tsx';
+import { preloadLazyRoutes } from '../../test/lazy-routes.ts';
 
 const WORKSPACE = 'workspace-share-01';
 const ADA = { id: 'user-ada', email: 'ada@example.test', name: 'Ada' };
@@ -97,6 +98,9 @@ afterEach(() => {
 });
 
 // User-event typing and two app renders per test: more than 5 s under a full parallel run.
+
+beforeAll(preloadLazyRoutes);
+
 describe('share dialog', { timeout: 15_000 }, () => {
   it('creates view and edit links, copies one, revokes one, and gives focus back', async () => {
     const user = userEvent.setup();
