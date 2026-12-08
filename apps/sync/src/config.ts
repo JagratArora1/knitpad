@@ -40,6 +40,13 @@ const EnvSchema = z.object({
     .max(64 * 1024 * 1024)
     .default(4 * 1024 * 1024),
   /**
+   * Messages a second each WebSocket may send on average, and in a burst (M7, D60). A socket over
+   * its limit is closed; the client reconnects after a second and resyncs, losing nothing. Fast
+   * typing sends about 30 a second (an update and a cursor move per key).
+   */
+  SYNC_MESSAGES_PER_SECOND: z.coerce.number().int().min(1).max(100_000).default(100),
+  SYNC_MESSAGE_BURST: z.coerce.number().int().min(1).max(1_000_000).default(300),
+  /**
    * `true` enables POST /dev/token and honours its grant tokens (D33, D48). Refused when
    * NODE_ENV=production.
    */
@@ -76,6 +83,8 @@ export interface SyncConfig {
   devAuth: boolean;
   allowedOrigins: string[];
   maxMessageBytes: number;
+  /** The per-socket message rate limit (D60). */
+  messageRate: { perSecond: number; burst: number };
   /** This server's public origin, without a trailing slash. */
   publicUrl: string;
   /** The web app's origin, without a trailing slash. */
@@ -111,6 +120,7 @@ export function loadConfig(env: Record<string, string | undefined>): SyncConfig 
     jwtSecret: parsed.JWT_SECRET,
     devAuth: devAuthAllowed(parsed.DEV_AUTH === 'true', parsed.NODE_ENV),
     maxMessageBytes: parsed.SYNC_MAX_MESSAGE_BYTES,
+    messageRate: { perSecond: parsed.SYNC_MESSAGES_PER_SECOND, burst: parsed.SYNC_MESSAGE_BURST },
     allowedOrigins: parsed.ALLOWED_ORIGINS.split(',')
       .map((origin) => origin.trim())
       .filter((origin) => origin.length > 0),

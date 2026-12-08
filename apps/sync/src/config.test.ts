@@ -16,6 +16,19 @@ describe('loadConfig', () => {
     expect(config.logLevel).toBe('info');
     expect(config.jwtSecret).toBe(TEST_JWT_SECRET);
     expect(config.allowedOrigins).toEqual(['http://localhost:5173', 'http://localhost:4173']);
+    expect(config.messageRate).toEqual({ perSecond: 100, burst: 300 });
+  });
+
+  it('reads the message rate limit and refuses a zero rate', () => {
+    const config = loadConfig({
+      ...SECRET,
+      SYNC_MESSAGES_PER_SECOND: '20',
+      SYNC_MESSAGE_BURST: '40',
+    });
+    expect(config.messageRate).toEqual({ perSecond: 20, burst: 40 });
+    expect(() => loadConfig({ ...SECRET, SYNC_MESSAGES_PER_SECOND: '0' })).toThrow(
+      /SYNC_MESSAGES_PER_SECOND/,
+    );
   });
 
   it('coerces the port and splits origins', () => {

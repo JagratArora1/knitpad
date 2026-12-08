@@ -399,7 +399,9 @@ internet client, a user with a view link, a malicious collaborator with edit rig
 - **XSS:** TipTap renders through ProseMirror's schema, not raw HTML. No `dangerouslySetInnerHTML`.
   Pasted HTML is parsed by the schema, which drops unknown nodes and attributes. Links get `rel="noopener noreferrer"`.
 - **Malicious collaborator:** an editor can write anything into a doc they can edit (that is what edit means),
-  including huge updates. Mitigations: payload caps, per-connection rate limit (M7), version history to recover (M5).
+  including huge updates. Mitigations: payload caps, a message rate limit per socket (M7, D60: 100 a
+  second, bursts of 300; over it the socket is closed and the client reconnects and resyncs, losing
+  nothing), version history to recover (M5).
   CRDTs do not stop a vandal; history does.
 - **Local data:** IndexedDB is not encrypted at rest. A stolen unlocked device exposes local docs. Documented,
   not solved. "Sign out and clear this device" (M4, D50) ends the session on the server, then deletes
@@ -426,7 +428,10 @@ only after they are measured (M7). Record the machine and browser with every num
 Measured so far (M7, D59; machine details in each file): a 10k-block note opens in 2.56 s (median)
 and paints a keystroke in 134.7 ms (p95), so both of its targets are missed; a 1k-block note is
 within both (`bench/results/large-note-local-2026-12-08.json`). Initial JS is 180.7 kB gzipped, and
-`npm run check` fails the build over budget (`scripts/check-bundle.mjs`). Search top-k: D57.
+`npm run check` fails the build over budget (`scripts/check-bundle.mjs`). Sync on localhost, one
+document: an edit reaches the other client in 5.1 ms (p95) with 2 clients, and in 88.9 ms (p95)
+with 50 clients all editing at once (`bench/results/sync-fanout-local-2026-12-08.json`, D60).
+Search top-k: D57.
 
 ## Deployment
 

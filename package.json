@@ -33,6 +33,7 @@
     "bench:reconnect": "node bench/reconnect-sync.ts",
     "bench:relevance": "node bench/search-relevance.ts",
     "bench:search": "node bench/search-top-k.ts",
+    "bench:sync-fanout": "node bench/sync-fanout.ts",
     "bench:sync-latency": "node bench/sync-latency.ts"
   },
   "devDependencies": {

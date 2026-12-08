@@ -1361,3 +1361,56 @@ revoked`; other members' connections are untouched.
   337 kB before the split), initial CSS 9.7 kB; the note editor adds 146.9 kB, the board 18.7 kB,
   the search worker 14.7 kB (its model and WebAssembly, about 20 MB, only when search first runs).
 - **No new dependencies.**
+
+## D60. Sync latency with N clients, and a message rate limit per socket
+
+- **Date:** 2026-12-08
+- **Context:** M7 boxes 4 and 5: a sync latency benchmark with N clients (local now, deployed after
+  M8), and a per-connection message rate limit on the sync server.
+- **Benchmark** (`npm run bench:sync-fanout`, `bench/sync-fanout.ts`): N clients (2, 10, 25 and 50) on one document through a real sync server on localhost, with the server's default rate
+  limit. Two scenarios per N: **sequential**, one edit at a time by each client in turn, timed to
+  each other client applying it and to the last of them; **concurrent**, every client making 5
+  edits a second for 5 s at once, timed per edit and receiver. An edit is one `Y.Array` push, so
+  this measures the sync protocol, the server and Yjs, not the editor. Server and clients share one
+  Node thread: a sample includes other clients applying the same update, so at large N the numbers
+  are an upper bound for clients on separate machines. The two-client benchmark from M2
+  (`bench:sync-latency`) stays as it is.
+- **Results** (`bench/results/sync-fanout-local-2026-12-08.json`): Node 24, i5-10310U, 16 GB:
+
+  | Clients | Sequential, to each: p50 / p95 | Sequential, to all: p95 | Concurrent: edits/s, p50 / p95 |
+  | ------- | ------------------------------ | ----------------------- | ------------------------------ |
+  | 2       | 1.86 / 5.11 ms                 | 5.11 ms                 | 10/s, 2.40 / 5.77 ms           |
+  | 10      | 1.79 / 3.70 ms                 | 4.13 ms                 | 50/s, 4.06 / 7.05 ms           |
+  | 25      | 4.02 / 7.74 ms                 | 9.15 ms                 | 125/s, 9.35 / 22.0 ms          |
+  | 50      | 5.29 / 9.78 ms                 | 12.3 ms                 | 250/s, 22.8 / 88.9 ms          |
+
+  Everything is under ARCHITECTURE's localhost target (remote edit visible, p95 under 100 ms). The
+  growth at 50 clients editing at once is mostly the shared thread: 250 edits a second, each
+  applied by 49 clients and the server in one process, is about 12,000 Yjs applies a second. The
+  rate limit closed no socket in any run (each client sends 5 messages a second).
+
+- **Rate limit:** a token bucket per WebSocket (`message-rate-limit.ts`): 100 messages a second on
+  average, bursts of 300 (`SYNC_MESSAGES_PER_SECOND`, `SYNC_MESSAGE_BURST`). Per socket, not per
+  document, because one socket carries every document a browser has open (D35): opening more
+  documents doesn't buy more messages. Fast typing sends about 30 messages a second (an update and
+  a cursor move per key); a burst of 300 covers a reconnect that resyncs many open documents at
+  once. Hocuspocus's `beforeHandleMessage` hook takes a token for each message on an authenticated
+  document connection; messages before authentication are already bounded by Hocuspocus's
+  unauthenticated queue limits and by the 4 MiB message cap (D34).
+- **Over the limit, the socket is closed** with code 4429 ("rate limited"), every document on it,
+  and the message that went over is not applied (the hook throws, which also empties that
+  connection's queue; Hocuspocus writes the thrown error to its console, without document content).
+  Dropping messages and keeping the socket would be worse: a Yjs update that depends on a dropped
+  one waits on the server until the next resync, so the client would look synced while the server
+  lacked its edits. After a close the provider reconnects after its backoff (one second, then
+  doubling) and the sync handshake sends whatever the server lacks, in one message: nothing is
+  lost. `socket-rate-limit.test.ts` checks this against a real server: 200 edits at once against
+  a 20-message limit close the flooding socket with 4429, the other client on the document stays
+  connected, and every edit reaches it after the reconnect. Unit tests cover the bucket (burst,
+  refill, a cap at the burst, a steady sender at 91 a second never refused, forgetting refilled
+  buckets). The web client needs no change: it treats 4429 like any other drop and reconnects. The whole e2e
+  suite ran against a sync server with the default limit and logged no rate-limited close.
+- **One instance:** the buckets live in memory, like the account rate limits (ARCHITECTURE open
+  question 6); several sync instances would each count their own sockets, which is still per
+  socket, since a socket lives on one instance.
+- **No new dependencies.**

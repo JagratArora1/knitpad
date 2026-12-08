@@ -80,6 +80,9 @@ test('the app and its notes load offline, and offline edits survive a reload', a
 
 test('the whole flow works from the keyboard, without traps', async ({ page }) => {
   await page.goto('/');
+  // The app renders after the page's load event: a Tab before that finds nothing to focus and
+  // moves focus out of the page (this test failed that way twice under load).
+  await expect(page.getByRole('link', { name: 'Open my notes' })).toBeVisible();
   // Skip link first, then the start page's link to the notes.
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();

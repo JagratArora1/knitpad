@@ -14,6 +14,7 @@ import type { SyncConfig } from './config.ts';
 import type { SqlDatabase } from './db/sql.ts';
 import { sendJson } from './http.ts';
 import type { Logger } from './logger.ts';
+import { createMessageRateLimit } from './message-rate-limit.ts';
 import type { DocumentStore } from './store/document-store.ts';
 import { createVersionService } from './versions/version-service.ts';
 
@@ -44,8 +45,20 @@ export interface SyncServerDeps {
 }
 
 const OUTBOX_PATH = '/dev/outbox';
+/** `WebSocket.OPEN`. */
+const WS_OPEN = 1;
 const VERSIONS_CHANGED: VersionReply = { t: 'versions/changed' };
 const PRUNE_INTERVAL_MS = 60 * 60 * 1000;
+
+/** The close of a socket over its message rate limit (D60): an application code, as HTTP 429. */
+export const RATE_LIMITED = { code: 4429, reason: 'rate limited' } as const;
+
+/** Thrown from `beforeHandleMessage` so Hocuspocus drops the message and the socket's queue. */
+class RateLimitedError extends Error {
+  override name = 'RateLimitedError';
+  readonly code = RATE_LIMITED.code;
+  readonly reason = RATE_LIMITED.reason;
+}
 
 /**
  * Builds the sync server: Hocuspocus with plain HTTP routes beside it (`/health`, the account
@@ -76,6 +89,7 @@ export function createSyncServer(
             ...config.google,
             redirectUri: `${config.publicUrl}/auth/google/callback`,
           });
+  const messageRate = createMessageRateLimit(config.messageRate);
   const versions = createVersionService({ store, ...(deps.now ? { now: deps.now } : {}) });
   const accounts = createAuthService({
     db,
@@ -200,6 +214,16 @@ export function createSyncServer(
     onConnect: ({ documentName, socketId }) => {
       logger.debug({ documentName, socketId }, 'client connected');
       return Promise.resolve();
+    },
+    // A socket over its message rate (D60) is closed, all its documents at once; the client
+    // reconnects after its backoff and resyncs. The message that went over is not applied.
+    beforeHandleMessage: ({ documentName, socketId, connection }) => {
+      if (messageRate.take(socketId)) return Promise.resolve();
+      if (connection.webSocket.readyState === WS_OPEN) {
+        logger.warn({ documentName, socketId, reason: 'rate-limited' }, 'socket closed');
+        connection.webSocket.close(RATE_LIMITED.code, RATE_LIMITED.reason);
+      }
+      return Promise.reject(new RateLimitedError('message rate limit exceeded'));
     },
     onDisconnect: ({ documentName, socketId }) => {
       logger.debug({ documentName, socketId }, 'client disconnected');

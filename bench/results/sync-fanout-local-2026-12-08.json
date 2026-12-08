@@ -1,0 +1,155 @@
+{
+  "benchmark": "sync-fanout-local",
+  "description": "N clients on one document through one sync server on localhost, server and clients in one Node process",
+  "date": "2026-12-08T10:27:55.995Z",
+  "unit": "ms",
+  "setup": {
+    "rounds": 200,
+    "warmup": 20,
+    "concurrentEditsPerClientPerSecond": 5,
+    "concurrentDurationMs": 5000,
+    "rateLimit": {
+      "perSecond": 100,
+      "burst": 300
+    }
+  },
+  "notes": [
+    "sequential: one edit at a time, by each client in turn. perReceiver: the edit to one other client applying it, every receiver of every round. toAll: the edit to the last receiver.",
+    "concurrent: every client pushes 5 edits a second for 5 s at once; perReceiver as above.",
+    "Server and clients share one Node thread, so a sample includes other clients applying the same update: at large N this is an upper bound for clients on separate machines.",
+    "An edit is one Y.Array push: the sync protocol, the server and Yjs, not the editor."
+  ],
+  "results": [
+    {
+      "clients": 2,
+      "sequential": {
+        "perReceiver": {
+          "p50": 1.86,
+          "p95": 5.11,
+          "p99": 12.07,
+          "max": 61.71,
+          "samples": 200
+        },
+        "toAll": {
+          "p50": 1.86,
+          "p95": 5.11,
+          "p99": 12.07,
+          "max": 61.71,
+          "samples": 200
+        }
+      },
+      "concurrent": {
+        "editsPerSecond": 10,
+        "edits": 48,
+        "perReceiver": {
+          "p50": 2.4,
+          "p95": 5.77,
+          "p99": 6.08,
+          "max": 6.08,
+          "samples": 48
+        }
+      }
+    },
+    {
+      "clients": 10,
+      "sequential": {
+        "perReceiver": {
+          "p50": 1.79,
+          "p95": 3.7,
+          "p99": 4.64,
+          "max": 6.52,
+          "samples": 1800
+        },
+        "toAll": {
+          "p50": 2.14,
+          "p95": 4.13,
+          "p99": 4.98,
+          "max": 6.52,
+          "samples": 200
+        }
+      },
+      "concurrent": {
+        "editsPerSecond": 50,
+        "edits": 240,
+        "perReceiver": {
+          "p50": 4.06,
+          "p95": 7.05,
+          "p99": 9.19,
+          "max": 11.49,
+          "samples": 2160
+        }
+      }
+    },
+    {
+      "clients": 25,
+      "sequential": {
+        "perReceiver": {
+          "p50": 4.02,
+          "p95": 7.74,
+          "p99": 11.13,
+          "max": 14.34,
+          "samples": 4800
+        },
+        "toAll": {
+          "p50": 5.67,
+          "p95": 9.15,
+          "p99": 12.59,
+          "max": 14.34,
+          "samples": 200
+        }
+      },
+      "concurrent": {
+        "editsPerSecond": 125,
+        "edits": 600,
+        "perReceiver": {
+          "p50": 9.35,
+          "p95": 22.01,
+          "p99": 28.31,
+          "max": 47.03,
+          "samples": 14400
+        }
+      }
+    },
+    {
+      "clients": 50,
+      "sequential": {
+        "perReceiver": {
+          "p50": 5.29,
+          "p95": 9.78,
+          "p99": 12.53,
+          "max": 18.58,
+          "samples": 9800
+        },
+        "toAll": {
+          "p50": 7.74,
+          "p95": 12.32,
+          "p99": 13.67,
+          "max": 18.58,
+          "samples": 200
+        }
+      },
+      "concurrent": {
+        "editsPerSecond": 250,
+        "edits": 1166,
+        "perReceiver": {
+          "p50": 22.75,
+          "p95": 88.89,
+          "p99": 125.25,
+          "max": 146.12,
+          "samples": 57134
+        }
+      }
+    }
+  ],
+  "machine": {
+    "platform": "win32 10.0.26300",
+    "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz",
+    "cores": 8,
+    "memoryGiB": 16,
+    "node": "v24.22.1"
+  },
+  "versions": {
+    "yjs": "13.6.33",
+    "hocuspocus": "4.8.0"
+  }
+}
