@@ -3,6 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
 import type { AccountStore } from '../account/account-store.ts';
 import { AccountApiError } from '../account/account-api.ts';
+import { localVersionSource, VERSIONS_DATABASE } from '../versions/local-versions.ts';
 import { clearDevice, signOutAndClear } from './clear-device.ts';
 import { createLocalStore, indexeddbPersistence } from './local-store.ts';
 
@@ -23,6 +24,9 @@ async function deviceWithData() {
     await handle.whenSynced;
     handle.doc.getText('t').insert(0, `content of ${name}`);
   }
+  await localVersionSource(NOTE, { state: () => new Uint8Array([1]), indexedDB: factory }).create(
+    'Saved',
+  );
   await new Promise<void>((resolve, reject) => {
     const other = factory.open('someone-else');
     other.onsuccess = () => {
@@ -40,7 +44,7 @@ async function deviceWithData() {
 describe('clearing this device', () => {
   it('deletes every doc database and the app keys, and nothing else', async () => {
     const { factory, localStore } = await deviceWithData();
-    expect(await stored(factory)).toEqual(['someone-else', BOARD, NOTE]);
+    expect(await stored(factory)).toEqual(['knitpad:versions', 'someone-else', BOARD, NOTE]);
     const destroy = vi.fn();
 
     const result = await clearDevice({
@@ -49,7 +53,8 @@ describe('clearing this device', () => {
       indexedDB: factory,
       storage: localStorage,
     });
-    expect(result).toEqual({ databases: 2 });
+    expect(result).toEqual({ databases: 3 });
+    expect(VERSIONS_DATABASE).toBe('knitpad:versions');
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(localStore.openNames()).toEqual([]);
     expect(await stored(factory)).toEqual(['someone-else']);
@@ -73,7 +78,7 @@ describe('clearing this device', () => {
     await expect(signOutAndClear({ account, localStore, sync: null })).rejects.toMatchObject({
       code: 'network',
     });
-    expect(await stored(factory)).toEqual(['someone-else', BOARD, NOTE]);
+    expect(await stored(factory)).toEqual(['knitpad:versions', 'someone-else', BOARD, NOTE]);
     expect(localStorage.getItem('knitpad:identity')).toBe('{}');
 
     signOut.mockImplementation(() => Promise.resolve());

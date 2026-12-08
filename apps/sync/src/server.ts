@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Database } from '@hocuspocus/extension-database';
-import { SHARE_REVOKED_REASON } from '@knitpad/shared';
+import { parseVersionRequest, SHARE_REVOKED_REASON, type VersionReply } from '@knitpad/shared';
 import { Server } from '@hocuspocus/server';
+import * as Y from 'yjs';
 import { createAuthRoutes } from './accounts/auth-routes.ts';
 import { createAuthService, type AuthService } from './accounts/auth-service.ts';
 import { createGoogleClient, type GoogleClient } from './accounts/google.ts';
@@ -14,6 +15,7 @@ import type { SqlDatabase } from './db/sql.ts';
 import { sendJson } from './http.ts';
 import type { Logger } from './logger.ts';
 import type { DocumentStore } from './store/document-store.ts';
+import { createVersionService } from './versions/version-service.ts';
 
 export interface HealthBody {
   status: 'ok';
@@ -42,6 +44,7 @@ export interface SyncServerDeps {
 }
 
 const OUTBOX_PATH = '/dev/outbox';
+const VERSIONS_CHANGED: VersionReply = { t: 'versions/changed' };
 const PRUNE_INTERVAL_MS = 60 * 60 * 1000;
 
 /**
@@ -73,6 +76,7 @@ export function createSyncServer(
             ...config.google,
             redirectUri: `${config.publicUrl}/auth/google/callback`,
           });
+  const versions = createVersionService({ store, ...(deps.now ? { now: deps.now } : {}) });
   const accounts = createAuthService({
     db,
     mailer,
@@ -201,6 +205,27 @@ export function createSyncServer(
       logger.debug({ documentName, socketId }, 'client disconnected');
       return Promise.resolve();
     },
+    // Version history requests over the document's own connection (M5, D54), so the connection's
+    // role applies: anyone on the document can list and read versions; viewers can't name one.
+    onStateless: async ({ connection, documentName, document, payload }) => {
+      const request = parseVersionRequest(payload);
+      if (request === null) return;
+      const context = connection.context as Partial<ConnectionContext> | undefined;
+      try {
+        const { reply, changed } = await versions.handle(request, {
+          name: documentName,
+          readOnly: context?.readOnly !== false,
+          state: () => Y.encodeStateAsUpdate(document),
+        });
+        connection.sendStateless(JSON.stringify(reply));
+        if (changed) document.broadcastStateless(JSON.stringify(VERSIONS_CHANGED));
+      } catch (error) {
+        logger.error({ err: error, documentName, request: request.t }, 'version request failed');
+        connection.sendStateless(
+          JSON.stringify({ t: 'versions/error', req: request.req, error: 'failed' }),
+        );
+      }
+    },
     extensions: [
       new Database({
         fetch: async ({ documentName }) => {
@@ -211,13 +236,21 @@ export function createSyncServer(
             throw error;
           }
         },
-        store: async ({ documentName, state }) => {
+        store: async ({ documentName, state, clientsCount, document }) => {
           try {
             await store.store(documentName, state);
           } catch (error) {
             // Never log the state itself: it is the document's content.
             logger.error({ err: error, documentName }, 'document store failed');
             throw error;
+          }
+          // Automatic versions (D54): a failure here must not fail the store itself.
+          try {
+            if (await versions.afterStore(documentName, state, clientsCount === 0)) {
+              document.broadcastStateless(JSON.stringify(VERSIONS_CHANGED));
+            }
+          } catch (error) {
+            logger.error({ err: error, documentName }, 'automatic version failed');
           }
         },
       }),

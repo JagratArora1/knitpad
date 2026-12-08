@@ -29,7 +29,7 @@ same document when they land, with no "conflict" dialog and no lost work.
 | Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Working (M2, M3); proven by the tests below                                                          |
 | Live collaboration with presence, cursors and avatars                                                     | Working (M2) with a local sync server; hosted in M8                                                  |
 | Share links with view or edit permission, enforced on the server                                          | Working with a local sync server (M4): expiring, revocable at once, read-only UI for viewers         |
-| Version history and snapshots with restore; per-user undo and redo                                        | Undo and redo working for notes and boards (M5): each person's own changes only; history planned     |
+| Version history and snapshots with restore; per-user undo and redo                                        | Undo and redo working (M5); versions saved automatically and by name; browsing and restore next      |
 | On-device semantic search with WebGPU (transformers.js, WASM fallback); note text never leaves the device | Planned (M6, stretch)                                                                                |
 | No account needed locally; an account only to sync or share                                               | Working with a local sync server (M4): email and password, Google, publish a workspace; hosted in M8 |
 

@@ -1,5 +1,6 @@
 import type { AccountStore } from '../account/account-store.ts';
 import type { SyncClient } from '../sync/sync-client.ts';
+import { VERSIONS_DATABASE } from '../versions/local-versions.ts';
 import type { LocalStore } from './local-store.ts';
 
 /** IndexedDB databases that hold knitpad docs: y-indexeddb names each after its doc (`ws/…`). */
@@ -20,8 +21,8 @@ export class ClearDeviceError extends Error {
 }
 
 /**
- * Deletes everything knitpad keeps in this browser (M4, PLAN box 7): every doc's IndexedDB database
- * and the app's localStorage keys. Sync stops and open docs close first, so nothing writes while
+ * Deletes everything knitpad keeps in this browser (M4, PLAN box 7): every doc's IndexedDB database,
+ * the local version history (M5), and the app's localStorage keys. Sync stops and open docs close first, so nothing writes while
  * the data goes. The service worker's cached app files stay: they hold no notes.
  */
 export async function clearDevice(options: {
@@ -41,7 +42,10 @@ export async function clearDevice(options: {
     }
     const names = (await factory.databases())
       .map((database) => database.name)
-      .filter((name): name is string => name?.startsWith(DOC_DATABASE_PREFIX) === true);
+      .filter(
+        (name): name is string =>
+          name?.startsWith(DOC_DATABASE_PREFIX) === true || name === VERSIONS_DATABASE,
+      );
     await Promise.all(names.map((name) => deleteDatabase(factory, name)));
     deleted = names.length;
   }

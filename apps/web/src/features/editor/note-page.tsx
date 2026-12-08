@@ -5,6 +5,7 @@ import type * as Y from 'yjs';
 import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
 import { useDocAwareness } from '../../lib/sync/presence.ts';
+import { useLocalAutoVersions } from '../../lib/versions/use-versions.ts';
 import { noteDocName, workspaceDocName } from '../workspace/default-workspace.ts';
 import { ReadOnlyNotice } from '../share/read-only-notice.tsx';
 import { useWorkspaceEntries } from '../workspace/use-workspace-entries.ts';
@@ -51,6 +52,8 @@ function OpenNote({
   const ready = note.status === 'ready' ? note.doc : null;
   const { title, createdAt } = entry;
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
+  // Local-only notes keep their own versions; the server keeps synced ones' (D54).
+  const autoVersionsFailed = useLocalAutoVersions(sync, noteName, ready, !readOnly);
 
   useEffect(() => {
     // A viewer's writes would never sync (the server drops them), so a viewer writes nothing.
@@ -73,6 +76,11 @@ function OpenNote({
           This note couldn&apos;t be opened on this device.
         </p>
       )}
+      {autoVersionsFailed && (
+        <div className="mx-auto max-w-3xl">
+          <AutoVersionsFailed />
+        </div>
+      )}
       {ready === null ? (
         <Loading />
       ) : (
@@ -93,6 +101,14 @@ function Loading() {
   return (
     <p role="status" className="mx-auto max-w-3xl text-sm text-muted">
       Opening…
+    </p>
+  );
+}
+
+function AutoVersionsFailed() {
+  return (
+    <p role="status" className="text-sm text-danger">
+      Automatic versions couldn&apos;t be saved on this device.
     </p>
   );
 }

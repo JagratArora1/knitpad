@@ -52,6 +52,38 @@ function contract(name: string, fresh: FreshDatabase): void {
       await second.close();
     });
 
+    it('saves, lists (newest first), fetches and deletes versions, per document', async () => {
+      const open = fresh();
+      const store = await open();
+      const info = (id: string, createdAt: number, kind: 'auto' | 'named' = 'auto') => ({
+        id,
+        kind,
+        label: kind === 'named' ? `Name ${id}` : null,
+        createdAt,
+        stateHash: `hash-${id}`,
+      });
+      await store.saveVersion(NOTE, info('version-a', 1_000), new Uint8Array([1, 0, 1]));
+      await store.saveVersion(NOTE, info('version-b', 3_000, 'named'), new Uint8Array([2]));
+      await store.saveVersion(NOTE, info('version-c', 2_000), new Uint8Array([3]));
+      await store.saveVersion(OTHER, info('version-a', 5_000), new Uint8Array([9]));
+      await store.close();
+
+      const reopened = await open();
+      expect(await reopened.listVersions(NOTE)).toEqual([
+        info('version-b', 3_000, 'named'),
+        info('version-c', 2_000),
+        info('version-a', 1_000),
+      ]);
+      expect(await reopened.fetchVersion(NOTE, 'version-a')).toEqual(new Uint8Array([1, 0, 1]));
+      expect(await reopened.fetchVersion(OTHER, 'version-a')).toEqual(new Uint8Array([9]));
+      expect(await reopened.fetchVersion(NOTE, 'version-zz')).toBeNull();
+      await reopened.deleteVersions(NOTE, ['version-a', 'version-c', 'version-unknown']);
+      await reopened.deleteVersions(NOTE, []);
+      expect((await reopened.listVersions(NOTE)).map((v) => v.id)).toEqual(['version-b']);
+      expect(await reopened.listVersions(OTHER)).toHaveLength(1);
+      await reopened.close();
+    });
+
     it('can be closed twice', async () => {
       const store = await fresh()();
       await store.close();

@@ -1,19 +1,18 @@
 # Status
 
-**Current milestone:** M5 (version history, snapshots, undo), in progress: box 1 of 5 done on `m5/undo` (D53). M4 ✅.
+**Current milestone:** M5 (version history, snapshots, undo), in progress: boxes 1 to 4 of 5 done (box 1 merged; 2 to 4 on `m5/versions`, D54). M4 ✅.
 **Live:** https://knitpad.jagratarora.com, deployed by CI after every green push to `main`. Still local-only (no sync server until M8), so accounts and sharing aren't live there; boards are.
 **Workflow (D41, D47, D53):** a branch and pull request per planned group of tasks; codewarden reviews each PR; merged by fast-forward when CI is green.
 
-## Last session (2026-12-08): M5 box 1, per-user undo
+## Last session (2026-12-08): M5 boxes 1 to 4
 
-- **M5's PRs (D53):** `m5/undo` (box 1), `m5/versions` (boxes 2 to 4), `m5/history` (box 5 and the acceptance test).
-- **Notes:** TipTap Collaboration's undo already tracks only this editor's own edits; now proven with two live-synced headless editors (`editor-undo.test.ts`, mutation-checked).
-- **Boards:** `createBoardUndoManager` in `packages/shared`; Undo and Redo buttons and Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y (not in text fields or dialogs), announced. The property tests found that Yjs 13.6.33's defaults lose cards (a won move undone; a delete undone after a concurrent move) and can throw inside Yjs (its `clear` releases items older steps need), so the board's manager sets `ignoreRemoteMapChanges` and overrides `clear`. Each fix is pinned by a test that fails without it. One step per change (`captureTimeout: 0`).
+- **Box 1, per-user undo (D53, merged as PR #15):** notes via TipTap's own undo (proven per-user with two synced editors); boards via `createBoardUndoManager`, which works around Yjs 13.6.33 losing cards and throwing on `clear` (found by the property tests).
+- **Boxes 2 to 4, versions (D54):** full state copies with retention (named kept; automatic: newest, hourly for a day, daily for 30 days), never twice for the same state. Server: `versions` table in both stores, `versions/version-service.ts`, Hocuspocus stateless messages on the doc's own connection (viewers read, can't name). Local-only docs: the same rules in IndexedDB (`knitpad:versions`), deleted by "clear this device". One `VersionSource` API (`apps/web/src/lib/versions`) for box 5.
 
 ## Next task (exact)
 
-1. Merge `m5/undo` once CI and codewarden pass (fast-forward, D41).
-2. Start `m5/versions`: PLAN M5 box 2, decide the snapshot strategy (ARCHITECTURE open question 2; note Yjs snapshots need `gc: false`, D53's garbage-collection finding), record it, then boxes 3 and 4.
+1. Merge `m5/versions` once CI and codewarden pass (fast-forward, D41).
+2. `m5/history`, PLAN M5 box 5: a history panel for notes and boards on `useVersionSource` (list, name a version, read-only preview), restore as a forward edit (ARCHITECTURE, Restore a version) that undo reverts; then the M5 acceptance e2e (restore on one client reaches the other; undo reverts it).
 
 ## Open issues
 
@@ -28,10 +27,9 @@
 
 ## Last verified (2026-12-08)
 
-On `m5/undo`: `npm run check:all` (350 unit tests, 19 Postgres ones skipped; build; 16 of 16 e2e). Board property tests: 3 batches of 5,000 cases each pass (`FC_RUNS=5000`).
+On `m5/versions`: `npm run check:all` (see the PR's CI for the final counts). Board property tests: 3 batches of 5,000 cases each pass (`FC_RUNS=5000`).
 
 ## Jagrat must do or decide
 
-- M5's PR grouping (D53): proceeding with it unless regrouped.
-- Whether to report the Yjs `clear` bug upstream.
+- Nothing blocking. Optional: whether to report the Yjs `clear` bug upstream.
 - Before M8: put the sync host under jagratarora.com (same-site cookie, D48); set a production `JWT_SECRET`, its Google redirect URI, and `MAIL_TRANSPORT=resend`.

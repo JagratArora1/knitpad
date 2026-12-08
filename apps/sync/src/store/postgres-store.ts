@@ -1,4 +1,5 @@
 import postgres from 'postgres';
+import type { VersionKind, VersionRecord } from '@knitpad/shared';
 import type { DocumentStore } from './document-store.ts';
 
 export interface PostgresStoreOptions {
@@ -47,7 +48,20 @@ export async function createPostgresStore(
       updated_at timestamptz NOT NULL DEFAULT now()
     )
   `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS ${sql(schema)}.versions (
+      doc_name text NOT NULL,
+      id text NOT NULL,
+      kind text NOT NULL CHECK (kind IN ('auto', 'named')),
+      label text,
+      created_at bigint NOT NULL,
+      state_hash text NOT NULL,
+      state bytea NOT NULL,
+      PRIMARY KEY (doc_name, id)
+    )
+  `;
   const table = sql(`${schema}.documents`);
+  const versions = sql(`${schema}.versions`);
   let closed = false;
 
   return {
@@ -63,6 +77,46 @@ export async function createPostgresStore(
         INSERT INTO ${table} (name, state, updated_at) VALUES (${name}, ${Buffer.from(state)}, now())
         ON CONFLICT (name) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at
       `;
+    },
+    async saveVersion(name, version, state) {
+      await sql`
+        INSERT INTO ${versions} (doc_name, id, kind, label, created_at, state_hash, state)
+        VALUES (${name}, ${version.id}, ${version.kind}, ${version.label}, ${version.createdAt},
+          ${version.stateHash}, ${Buffer.from(state)})
+      `;
+    },
+    async listVersions(name): Promise<VersionRecord[]> {
+      const rows = await sql<
+        {
+          id: string;
+          kind: VersionKind;
+          label: string | null;
+          created_at: string;
+          state_hash: string;
+        }[]
+      >`
+        SELECT id, kind, label, created_at, state_hash FROM ${versions}
+        WHERE doc_name = ${name} ORDER BY created_at DESC, id
+      `;
+      return rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        label: row.label,
+        // postgres.js returns bigint columns as strings.
+        createdAt: Number(row.created_at),
+        stateHash: row.state_hash,
+      }));
+    },
+    async fetchVersion(name, id) {
+      const rows = await sql<
+        { state: Uint8Array }[]
+      >`SELECT state FROM ${versions} WHERE doc_name = ${name} AND id = ${id}`;
+      const row = rows[0];
+      return row === undefined ? null : new Uint8Array(row.state);
+    },
+    async deleteVersions(name, ids) {
+      if (ids.length === 0) return;
+      await sql`DELETE FROM ${versions} WHERE doc_name = ${name} AND id IN ${sql([...ids])}`;
     },
     async close() {
       if (closed) return;

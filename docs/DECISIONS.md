@@ -1068,3 +1068,44 @@ revoked`; other members' connections are untouched.
   issues above could in principle reach the editor (an attribute such as a heading level, or an old
   step about a restored block). Not seen; the editor property test doesn't undo yet.
 - **No new dependencies.**
+
+## D54. Versions: full copies with retention, kept beside documents, asked for over the doc's connection
+
+- **Date:** 2026-12-08
+- **Context:** M5 boxes 2 to 4 (ARCHITECTURE open question 2): how versions are stored, when they
+  are taken, and how clients reach them, for synced and for local-only documents alike.
+- **Decision:**
+  - **Full copies** (`Y.encodeStateAsUpdate`) per version, not Yjs snapshots. Snapshots need
+    `gc: false`, so every live document would keep its deleted content forever (and D53 showed how
+    much the undo manager already depends on what garbage collection keeps). Restore is a forward
+    edit from a copy (ARCHITECTURE, Restore a version), so diffs aren't needed.
+  - **When:** the rules are in `packages/shared/src/versions.ts`, used by the server and the
+    browser. An automatic version after a store when the newest automatic one is at least 10
+    minutes old, or when the last person leaves; never for a state already saved (SHA-256). Named
+    versions on request, up to 50 per document, names trimmed to 80 characters. Notes and boards
+    only, not the workspace index.
+  - **Retention:** named versions stay; of the automatic ones, the newest, the newest of each hour
+    for a day and of each day for 30 days. Applied after each automatic version.
+  - **Server:** a `versions` table created by the document store beside `documents` (SQLite and
+    Postgres, as D31), with a contract test for both. The logic is in `versions/version-service.ts`;
+    the Hocuspocus hooks only call it. A failed automatic version is logged and never fails the
+    document's store.
+  - **Transport:** Hocuspocus stateless messages on the document's own connection, so the
+    connection's role applies as it is: everyone on the document can list and read; viewers can't
+    name one. No new HTTP routes or auth. Replies carry the request's id; `versions/changed` goes to
+    everyone on the document. Both sides parse with zod.
+  - **Local-only documents:** the same rules in IndexedDB (`knitpad:versions`), saved a couple of
+    seconds after edits settle when due, and when the document is left or the page is hidden.
+    Without IndexedDB there are none (the documents are in memory then, which the app already
+    says). A failed save shows a notice. Clearing the device deletes the database.
+  - **One API:** `VersionSource` (`list`, `create`, `get`, `subscribe`), with a server and an
+    IndexedDB implementation; `useVersionSource` picks by whether the document is syncing. The
+    history panel (box 5) uses only this.
+- **Considered:** HTTP routes for versions (a second auth path for cookies and share grants), and
+  Yjs snapshots (above).
+- **Tests:** shared rules (timing, unchanged states, retention buckets, message parsing); store
+  contract (SQLite; Postgres with `TEST_DATABASE_URL`); the service with a fake clock; real clients
+  over WebSockets (an editor names a version, a viewer hears of it, reads it and is refused naming
+  one; an automatic version when the last person leaves); the IndexedDB source and the server
+  source with a fake channel (offline, timeout, errors); clearing the device.
+- **No new dependencies.**

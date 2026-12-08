@@ -272,6 +272,7 @@ describe('sync client', () => {
           get unsyncedChanges() {
             return fake.unsyncedChanges;
           },
+          sendStateless: () => undefined,
         };
       },
     });
@@ -391,6 +392,7 @@ describe('sync client', () => {
           attach: () => undefined,
           destroy: () => undefined,
           setAwarenessField: () => undefined,
+          sendStateless: () => undefined,
           awareness: null,
           unsyncedChanges: 0,
         };

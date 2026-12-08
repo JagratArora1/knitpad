@@ -100,9 +100,10 @@ CREATE TABLE memberships (workspace_id TEXT NOT NULL REFERENCES workspaces, user
 CREATE TABLE share_links (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id),
                           token_hash TEXT NOT NULL UNIQUE, permission TEXT NOT NULL CHECK (permission IN ('view','edit')),
                           created_by TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER, revoked_at INTEGER);
--- M5 (proposal)
-CREATE TABLE versions (id TEXT PRIMARY KEY, doc_name TEXT NOT NULL, created_at INTEGER NOT NULL,
-                       created_by TEXT, label TEXT, state BLOB NOT NULL);
+-- M5 (created by the document store, beside documents; D54). state is Y.encodeStateAsUpdate.
+CREATE TABLE versions (doc_name TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('auto','named')),
+                       label TEXT, created_at INTEGER NOT NULL, state_hash TEXT NOT NULL, state BLOB NOT NULL,
+                       PRIMARY KEY (doc_name, id));
 ```
 
 Indexes, `ON DELETE CASCADE` and the Postgres types (BIGINT for times) are in the migration. The
@@ -134,6 +135,13 @@ provider: the CRDT merge uploads the local history.
   `role`. From a share link it also carries the link's id (`sid`), and the role is the one the link
   grants now, read on every connect (D50). From `/dev/token` it has no `sid` and is honoured only
   with DEV_AUTH (D32, D48).
+- **Versions (M5, D54):** Hocuspocus stateless messages on the document's own connection, JSON with a
+  request id the reply repeats: `versions/list`, `versions/create {label}` and `versions/get {id}`,
+  answered by `versions/list`, `versions/created`, `versions/state` (base64 state, or null) or
+  `versions/error` (`read-only`, `not-found`, `limit`, `invalid`, `failed`). The server sends
+  `versions/changed` to everyone on the document when its list changes. The connection's role
+  applies: anyone on the document can list and read versions; viewers can't name one. Both sides
+  parse with zod (`packages/shared/src/versions.ts`).
 - **HTTP (M0, M4):** `GET /health` returns `200 {"status":"ok","service":"knitpad-sync","uptimeSeconds":n}`,
   `Cache-Control: no-store`. The account routes (D48), JSON in and out, CORS with credentials for
   ALLOWED_ORIGINS, every POST from an allowed `Origin` with a JSON body: `GET /auth/session`;
@@ -303,6 +311,17 @@ from two Yjs defaults that lost cards in the property tests (`ignoreRemoteMapCha
 that keeps restorable items in memory); D53 has the cases. Shortcuts: Ctrl or Cmd+Z, Ctrl or
 Cmd+Shift+Z and Ctrl+Y, which text fields and dialogs keep for their own undo.
 
+### Versions (M5, D54)
+
+Notes and boards get versions; the workspace index doesn't. A synced document's are on the server:
+after each store, an automatic version is saved if the newest automatic one is at least 10 minutes
+old, or when the last person leaves, but never for a state already saved (compared by SHA-256), and
+retention then thins the automatic ones (open question 2). Anyone with write access can name the
+current state. A local-only document's versions follow the same rules in this browser's IndexedDB
+(`knitpad:versions`): saved a couple of seconds after edits settle when due, and when the document
+is left or the page is hidden. Both sit behind one `VersionSource` interface
+(`apps/web/src/lib/versions`). Clearing the device deletes the local ones.
+
 ### Restore a version (M5)
 
 Restore is a forward edit, never a rewind: the client loads the snapshot into a scratch Y.Doc, reads it
@@ -431,9 +450,10 @@ change needs a new deploy.
 
 1. **Accounts: decided (D29, D48).** Email and password plus "Continue with Google", chosen by Jagrat on
    2026-12-01; our own routes on the sync server, argon2id built into Node, Resend for mail (D48).
-2. **Snapshot strategy (decide in M5).** Full encoded-state copies per version (simple, restore is easy,
-   storage grows linearly) versus Yjs snapshots with `gc: false` (enables diffs, but the live doc grows
-   forever). Leaning: full copies with retention (hourly for a day, daily for a month).
+2. **Snapshot strategy: decided (D54).** Full encoded-state copies per version, with retention: every
+   named version, and of the automatic ones the newest, the newest of each hour for a day and of each
+   day for 30 days. Yjs snapshots would need `gc: false`, which keeps every live document's deleted
+   content forever.
 3. **Embedding model (decide in M6).** Must have ONNX weights usable by transformers.js 4, small download,
    permissive license. Candidates to verify: all-MiniLM-L6-v2 family, newer small multilingual models.
 4. **Drag and drop: decided (D49).** Pragmatic drag and drop for the pointer; our own keyboard path

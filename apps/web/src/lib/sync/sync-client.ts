@@ -36,6 +36,8 @@ export interface ProviderLike {
   readonly setAwarenessField: (key: string, value: unknown) => void;
   readonly awareness: Awareness | null;
   readonly unsyncedChanges: number;
+  /** Sends a stateless message on this doc's connection (M5, D54). */
+  readonly sendStateless: (payload: string) => void;
 }
 
 /** What the client gives each new provider. */
@@ -47,6 +49,8 @@ export interface ProviderOptions {
   onUnsyncedChanges: () => void;
   /** The server refused the connection, or closed it because its share link was revoked (D50). */
   onDenied: () => void;
+  /** A stateless message from the server for this doc (M5, D54). */
+  onStateless: (payload: string) => void;
 }
 
 /** Each open doc's awareness (presence), once it is syncing; notifies when docs attach or detach. */
@@ -55,11 +59,22 @@ export interface AwarenessSource {
   readonly get: (name: string) => Awareness | null;
 }
 
+/** Stateless messages on each doc's own connection (M5, D54: version history). */
+export interface MessageChannel {
+  /** Whether `name` is syncing now (its workspace syncs); changes are announced like awareness's. */
+  readonly isSyncing: (name: string) => boolean;
+  /** Sends `payload` about `name`; false if it isn't syncing or the socket isn't connected. */
+  readonly send: (name: string, payload: string) => boolean;
+  /** Messages the server sends about `name`, across reconnects. */
+  readonly subscribe: (name: string, listener: (payload: string) => void) => () => void;
+}
+
 export interface SyncClient {
   /** Starts syncing `doc` under `name`; returns a function that stops it. */
   readonly attach: (name: string, doc: Y.Doc) => () => void;
   readonly status: SyncStatusSource;
   readonly awareness: AwarenessSource;
+  readonly messages: MessageChannel;
   readonly destroy: () => void;
 }
 
@@ -89,6 +104,7 @@ export function createSyncClient(options: {
   const open = new Map<string, { doc: Y.Doc; workspaceId: string }>();
   const providers = new Map<string, ProviderLike>();
   const awarenessListeners = new Set<() => void>();
+  const messageListeners = new Map<string, Set<(payload: string) => void>>();
   const awarenessChanged = (): void => {
     for (const listener of awarenessListeners) listener();
   };
@@ -132,6 +148,9 @@ export function createSyncClient(options: {
       token: () => access.getToken(workspaceId),
       onUnsyncedChanges: recount,
       onDenied: () => access.denied?.(workspaceId),
+      onStateless: (payload) => {
+        for (const listener of messageListeners.get(name) ?? []) listener(payload);
+      },
     });
     providers.set(name, provider);
     provider.attach();
@@ -206,6 +225,27 @@ export function createSyncClient(options: {
       },
       getSnapshot: () => state,
     },
+    messages: {
+      isSyncing: (name) => providers.has(name),
+      send: (name, payload) => {
+        const provider = providers.get(name);
+        if (provider === undefined || state.connection !== 'connected') return false;
+        provider.sendStateless(payload);
+        return true;
+      },
+      subscribe: (name, listener) => {
+        let set = messageListeners.get(name);
+        if (set === undefined) {
+          set = new Set();
+          messageListeners.set(name, set);
+        }
+        set.add(listener);
+        return () => {
+          set.delete(listener);
+          if (set.size === 0) messageListeners.delete(name);
+        };
+      },
+    },
     destroy: () => {
       unsubscribe();
       globalThis.removeEventListener('online', reconnectNow);
@@ -232,5 +272,6 @@ function hocuspocusProvider(
     onClose: ({ event }) => {
       if (event.reason === SHARE_REVOKED_REASON) options.onDenied();
     },
+    onStateless: ({ payload }) => options.onStateless(payload),
   });
 }

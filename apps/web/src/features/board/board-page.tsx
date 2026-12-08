@@ -1,8 +1,9 @@
 import { ensureBoardMeta, renameDocEntry } from '@knitpad/shared';
-import { useParams } from '@tanstack/react-router';
+import { useParams, useRouteContext } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
+import { useLocalAutoVersions } from '../../lib/versions/use-versions.ts';
 import { boardDocName, workspaceDocName } from '../workspace/default-workspace.ts';
 import { ReadOnlyNotice } from '../share/read-only-notice.tsx';
 import { useWorkspaceEntries } from '../workspace/use-workspace-entries.ts';
@@ -17,10 +18,19 @@ export function BoardPage() {
   const entry = useWorkspaceEntries(ready).find(
     (item) => item.id === docId && item.kind === 'board',
   );
-  const board = useYDoc(boardDocName(workspaceId, docId));
+  const boardName = boardDocName(workspaceId, docId);
+  const board = useYDoc(boardName);
   const boardDoc = board.status === 'ready' ? board.doc : null;
   const createdAt = entry?.createdAt;
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
+  const { sync } = useRouteContext({ from: '__root__' });
+  // Local-only boards keep their own versions; the server keeps synced ones' (D54).
+  const autoVersionsFailed = useLocalAutoVersions(
+    sync,
+    boardName,
+    entry === undefined ? null : boardDoc,
+    !readOnly,
+  );
 
   useEffect(() => {
     if (boardDoc !== null && createdAt !== undefined && !readOnly) {
@@ -58,6 +68,11 @@ export function BoardPage() {
       {board.status === 'error' && (
         <p role="alert" className="text-sm text-danger">
           This board couldn&apos;t be opened on this device.
+        </p>
+      )}
+      {autoVersionsFailed && (
+        <p role="status" className="text-sm text-danger">
+          Automatic versions couldn&apos;t be saved on this device.
         </p>
       )}
       {boardDoc === null ? (
