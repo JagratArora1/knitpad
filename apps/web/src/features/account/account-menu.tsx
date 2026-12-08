@@ -108,13 +108,14 @@ export function AccountMenu() {
         onClick={() => setOpen((value) => !value)}
         className="kp-press flex items-center gap-2 rounded-full border border-line bg-surface/80 py-1 pl-1 pr-1 text-sm font-medium shadow-soft hover:shadow-lift sm:pr-3"
       >
+        {/* The initials are generated content: a decorative avatar, not text, so the button's
+            visible text is the name its label contains (WCAG 2.5.3, axe; D61). */}
         <span
           aria-hidden="true"
-          className="grid size-7 place-items-center rounded-full text-[11px] font-semibold text-white"
+          data-initials={initials(user.name)}
+          className="grid size-7 place-items-center rounded-full text-[11px] font-semibold text-white before:content-[attr(data-initials)]"
           style={{ backgroundColor: identity.color }}
-        >
-          {initials(user.name)}
-        </span>
+        />
         <span className="hidden max-w-40 truncate sm:inline">{user.name}</span>
       </button>
       {open && (

@@ -191,34 +191,39 @@ What exists now (M0 to M3):
   stop, the web app manifest is served, and the sync server reports healthy.
 - **CI** runs all of the above on every push and pull request, and deploys the web app only after it passes.
 
-Planned proof (results will be published here only once measured):
+- **Accessibility** (M7, [D61](docs/DECISIONS.md)): axe in 26 states (every route, dialog and
+  state, the board's keyboard move included), in light and dark, with zero violations, enforced in
+  CI; reduced motion turns every transition and animation off. Checklist and the manual
+  screen-reader pass: [docs/A11Y.md](docs/A11Y.md) (the NVDA pass is still to do).
+- **Performance** (M7, [D59](docs/DECISIONS.md), [D60](docs/DECISIONS.md)): the numbers below, each
+  from a file in `bench/results/` with the machine it ran on. The bundle budget fails CI on a
+  regression; a per-socket message rate limit guards the sync server.
 
-- **Performance:** load time for a 10k-block document, keystroke latency, multi-client and deployed sync
-  latency, and bundle size, measured and published with machine details (M7).
-- **Accessibility:** axe on every route and dialog plus a documented keyboard and screen-reader pass (M7).
+Results (from `bench/results/` and the e2e suite; "not measured yet" means exactly that):
 
-| Metric                                        | Result                                                                                                                              |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 10k-block doc, open to editable (median, p95) | 2.56 s, 2.85 s: misses the 1.5 s target ([result](bench/results/large-note-local-2026-12-08.json), D59)                             |
-| 10k-block doc, keystroke to paint p95         | 134.7 ms: misses the 50 ms target (same file); a 1k-block doc: 23.3 ms                                                              |
-| Remote edit latency p95, localhost            | 5.1 ms with 2 clients; 88.9 ms with 50 clients all editing at once ([result](bench/results/sync-fanout-local-2026-12-08.json), D60) |
-| Remote edit latency p95, deployed             | not measured yet (M8)                                                                                                               |
-| Initial JS (gzip)                             | 180.7 kB, budget 200 kB, enforced in CI ([result](bench/results/bundle-size-2026-12-08.json))                                       |
-| axe violations                                | not measured yet                                                                                                                    |
+| Metric                                        | Result                                                                                                                                 |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 10k-block doc, open to editable (median, p95) | 2.56 s, 2.85 s: misses the 1.5 s target ([result](bench/results/large-note-local-2026-12-08.json), D59)                                |
+| 10k-block doc, keystroke to paint p95         | 134.7 ms: misses the 50 ms target (same file); a 1k-block doc: 23.3 ms                                                                 |
+| Remote edit latency p95, localhost            | 5.1 ms with 2 clients; 88.9 ms with 50 clients all editing at once ([result](bench/results/sync-fanout-local-2026-12-08.json), D60)    |
+| Remote edit latency p95, deployed             | not measured yet (M8)                                                                                                                  |
+| Semantic search over 10k chunks, p95          | 93.3 ms including the query embedding; the top-10 scan alone 33.8 ms ([result](bench/results/search-top-k-local-2026-12-08.json), D57) |
+| Initial JS (gzip)                             | 180.7 kB, budget 200 kB, enforced in CI ([result](bench/results/bundle-size-2026-12-08.json))                                          |
+| axe violations                                | 0 in 26 states, light and dark, enforced in CI ([spec](e2e/tests/a11y.spec.ts), D61)                                                   |
 
 ## Roadmap
 
-| Milestone | Scope                                                                         |
-| --------- | ----------------------------------------------------------------------------- |
-| **M0** ✅ | Monorepo, tooling, CI, smoke tests, docs                                      |
-| **M1** ✅ | Local-only editor, IndexedDB persistence, offline PWA                         |
-| **M2** ✅ | Sync server, live collaboration, presence and cursors                         |
-| **M3** ✅ | Offline edits and reconnect; convergence and property tests                   |
-| **M4** ✅ | Workspaces, kanban board, accounts, share links and permissions               |
-| **M5** ✅ | Version history, snapshots, per-user undo                                     |
-| **M6** ✅ | On-device semantic search (WebGPU measured, WebAssembly chosen)               |
-| M7        | Performance (large docs, lazy loading, bundle budget) and accessibility audit |
-| M8        | Sync server deploy, blog post with measured numbers, demo video (web is live) |
+| Milestone | Scope                                                                                                |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| **M0** ✅ | Monorepo, tooling, CI, smoke tests, docs                                                             |
+| **M1** ✅ | Local-only editor, IndexedDB persistence, offline PWA                                                |
+| **M2** ✅ | Sync server, live collaboration, presence and cursors                                                |
+| **M3** ✅ | Offline edits and reconnect; convergence and property tests                                          |
+| **M4** ✅ | Workspaces, kanban board, accounts, share links and permissions                                      |
+| **M5** ✅ | Version history, snapshots, per-user undo                                                            |
+| **M6** ✅ | On-device semantic search (WebGPU measured, WebAssembly chosen)                                      |
+| M7        | Performance (large docs, lazy loading, bundle budget) and accessibility audit: all but the NVDA pass |
+| M8        | Sync server deploy, blog post with measured numbers, demo video (web is live)                        |
 
 Details and acceptance criteria: [docs/PLAN.md](docs/PLAN.md).
 

@@ -1,4 +1,3 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 // M1: a single user's notes survive a reload and an offline reload, with no server involved.
@@ -115,11 +114,4 @@ test('the whole flow works from the keyboard, without traps', async ({ page }) =
   await expect(editor(page)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(editor(page)).not.toBeFocused();
-});
-
-test('the editor route has no axe-detectable accessibility violations', async ({ page }) => {
-  await openMyNotes(page);
-  await createNote(page, 'Checked', 'Some text to check');
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
-  expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 });

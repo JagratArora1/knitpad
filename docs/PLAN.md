@@ -154,11 +154,11 @@ Install at start: `@axe-core/playwright`; a bundle-size tool (decide: `size-limi
 - [x] Bundle budget: measure, then enforce a budget in CI (fail on regression).
 - [x] Sync latency benchmark with N clients (local and, after M8, deployed).
 - [x] Rate limit per connection on the sync server (messages/second), with tests.
-- [ ] axe on every route, dialog and state (editor, board, share, history, search): zero violations, enforced in e2e.
-- [ ] Manual keyboard and screen-reader pass (NVDA on Windows): checklist in `docs/A11Y.md`; reduced-motion support.
-- [ ] README results table filled from `bench/results/` only.
+- [x] axe on every route, dialog and state (editor, board, share, history, search): zero violations, enforced in e2e.
+- [ ] Manual keyboard and screen-reader pass (NVDA on Windows): checklist in `docs/A11Y.md`; reduced-motion support. Checklist, keyboard tests and reduced motion done (D61); the NVDA pass waits for Jagrat.
+- [x] README results table filled from `bench/results/` only.
 
-**Acceptance:** CI runs axe and the bundle budget; the README table cites result files.
+**Acceptance:** CI runs axe and the bundle budget; the README table cites result files. Met (D59 to D61); M7 closes with box 7's NVDA pass.
 
 ## M8. Deploy, blog post, demo video
 

@@ -431,7 +431,7 @@ within both (`bench/results/large-note-local-2026-12-08.json`). Initial JS is 18
 `npm run check` fails the build over budget (`scripts/check-bundle.mjs`). Sync on localhost, one
 document: an edit reaches the other client in 5.1 ms (p95) with 2 clients, and in 88.9 ms (p95)
 with 50 clients all editing at once (`bench/results/sync-fanout-local-2026-12-08.json`, D60).
-Search top-k: D57.
+Search top-k: D57. axe: 0 violations in 26 states, light and dark, in CI (D61, docs/A11Y.md).
 
 ## Deployment
 

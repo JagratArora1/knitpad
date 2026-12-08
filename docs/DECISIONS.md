@@ -1414,3 +1414,37 @@ revoked`; other members' connections are untouched.
   question 6); several sync instances would each count their own sockets, which is still per
   socket, since a socket lives on one instance.
 - **No new dependencies.**
+
+## D61. The accessibility audit: axe in every state, both themes, and a manual checklist
+
+- **Date:** 2026-12-08
+- **Context:** M7 boxes 6 to 8: axe on every route, dialog and state with zero violations, enforced
+  in e2e; a keyboard and screen-reader checklist with reduced motion; the README results table.
+- **One spec, every state** (`e2e/tests/a11y.spec.ts`): rather than an axe line in each feature's
+  spec, one spec walks through 26 states. It covers the public pages, the account pages and a sign-in
+  error, the empty workspace, a note with its toolbar, history (dialog, previews, restore
+  confirmation), the search palette (starting, and with a result selected), the board (empty, with
+  cards, a card picked up with the keyboard, a card being edited), the share dialog with and
+  without a link, and a guest's read-only note. Each is checked in the light and the dark theme.
+  Rules: WCAG 2.0, 2.1 and 2.2 A and AA tags. Checks are soft, so one run reports every state. The
+  single-route axe check in `notes.spec.ts` (M1) is folded in.
+- **Settling before axe:** reduced motion is emulated and the spec waits two frames after
+  switching the colour scheme. The first run reported contrast failures that mixed the dark
+  theme's text with the light theme's background: Chrome reports a colour transition's old value
+  until the next frame, even at 0.01 ms. That was the check, not the page.
+- **Found and fixed:** the account button (label "Account: <name>") showed the avatar's initials
+  as text, so its visible text ("AO Ada Owner") wasn't part of its name (WCAG 2.5.3, axe
+  `label-content-name-mismatch`). The initials are now CSS generated content of the decorative
+  avatar (`content: attr(data-initials)`), checked first in a scratch page against axe: removing
+  the label would pass too, but jsdom joins the spans without a space, which is why the label is
+  there (M4). Nothing else failed.
+- **Reduced motion** was already in `styles.css` (D28): every transition and animation lasts
+  0.01 ms, and view transitions don't animate. A test now checks a button's transition (150 ms,
+  then none) and animation durations under the media query.
+- **Manual pass:** `docs/A11Y.md` lists what the tests check and a manual checklist. The keyboard
+  items that tests cover are ticked with the test that covers them. Focus visibility, focus return
+  for two dialogs, and every NVDA item are left for a person. PLAN box 7 stays open until Jagrat
+  does the NVDA pass.
+- **README results table:** every row cites a file in `bench/results/` or, for axe, the spec. Rows
+  still unmeasured say so. The deployed sync latency waits for M8.
+- **No new dependencies** (`@axe-core/playwright` 4.14.0 has been in e2e since M1).
