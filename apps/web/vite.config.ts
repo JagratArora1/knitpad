@@ -54,6 +54,11 @@ export default defineConfig({
       },
     }),
   ],
+  // The search worker (M6) loads the ONNX runtime with dynamic imports, which needs ES workers.
+  worker: { format: 'es' },
+  // onnxruntime-web finds its WebAssembly next to its own module (`import.meta.url`), which
+  // pre-bundling would break in dev.
+  optimizeDeps: { exclude: ['onnxruntime-web'] },
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
   build: { sourcemap: true },

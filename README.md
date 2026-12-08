@@ -22,16 +22,16 @@ same document when they land, with no "conflict" dialog and no lost work.
 
 ## Key features
 
-| Feature                                                                                                   | Status                                                                                               |
-| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                                    | Notes working (M1); boards working (M4), by mouse, touch or keyboard                                 |
-| Fully usable offline: installable PWA with IndexedDB persistence                                          | Working (M1), tested offline in Playwright                                                           |
-| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Working (M2, M3); proven by the tests below                                                          |
-| Live collaboration with presence, cursors and avatars                                                     | Working (M2) with a local sync server; hosted in M8                                                  |
-| Share links with view or edit permission, enforced on the server                                          | Working with a local sync server (M4): expiring, revocable at once, read-only UI for viewers         |
-| Version history and snapshots with restore; per-user undo and redo                                        | Working (M5): automatic and named versions, preview, restore that undo takes back; per-user undo     |
-| On-device semantic search with WebGPU (transformers.js, WASM fallback); note text never leaves the device | Planned (M6, stretch)                                                                                |
-| No account needed locally; an account only to sync or share                                               | Working with a local sync server (M4): email and password, Google, publish a workspace; hosted in M8 |
+| Feature                                                                                          | Status                                                                                               |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                           | Notes working (M1); boards working (M4), by mouse, touch or keyboard                                 |
+| Fully usable offline: installable PWA with IndexedDB persistence                                 | Working (M1), tested offline in Playwright                                                           |
+| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                  | Working (M2, M3); proven by the tests below                                                          |
+| Live collaboration with presence, cursors and avatars                                            | Working (M2) with a local sync server; hosted in M8                                                  |
+| Share links with view or edit permission, enforced on the server                                 | Working with a local sync server (M4): expiring, revocable at once, read-only UI for viewers         |
+| Version history and snapshots with restore; per-user undo and redo                               | Working (M5): automatic and named versions, preview, restore that undo takes back; per-user undo     |
+| On-device semantic search (ONNX Runtime Web; WebGPU measured); note text never leaves the device | In progress (M6): the on-device embedder works; indexing and the search palette next                 |
+| No account needed locally; an account only to sync or share                                      | Working with a local sync server (M4): email and password, Google, publish a workspace; hosted in M8 |
 
 ## Architecture
 
@@ -73,6 +73,7 @@ sequence diagrams and threat model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | **Hocuspocus 4** (Node)                   | Yjs WebSocket server with hooks for auth, read-only connections and debounced persistence; chosen over Cloudflare Durable Objects to stay portable ([D3](docs/DECISIONS.md)). |
 | **SQLite via `node:sqlite`**              | Built into Node 24: no native addon, one file on a volume ([D4](docs/DECISIONS.md)).                                                                                          |
 | **jose + zod + pino**                     | JWT verification, validated config and input, structured logs.                                                                                                                |
+| **ONNX Runtime Web + Tokenizers.js**      | On-device embeddings in a Web Worker, with a model served from the app's own origin ([D56](docs/DECISIONS.md)).                                                               |
 | **Vitest 5, Playwright 1.65, fast-check** | Unit and CRDT tests, multi-browser offline convergence tests, property tests.                                                                                                 |
 | **ESLint 10 + Prettier**                  | Typed lint rules, React hooks/compiler rules, JSX accessibility rules.                                                                                                        |
 

@@ -1140,3 +1140,62 @@ revoked`; other members' connections are untouched.
   dialog in components; and the M5 acceptance in Playwright with two browsers, for a note and a
   board.
 - **No new dependencies.**
+
+## D56. M6's pull requests, and the on-device embedder: ONNX Runtime Web, arctic-embed-xs, WebAssembly
+
+- **Date:** 2026-12-08
+- **Context:** M6 box 1: run a small embedding model in a Web Worker (WebGPU, with a WebAssembly
+  fallback), measure its download size and first-load time, and choose the model.
+- **Pull requests:** `m6/spike` (box 1), `m6/index` (boxes 2 and 3: chunking, re-embedding, the
+  vector store and its benchmark), `m6/search` (boxes 4 to 6: the palette, the privacy e2e, the
+  relevance check and the acceptance).
+- **Dependencies, instead of the planned `@huggingface/transformers`:** `onnxruntime-web` 1.31.1
+  (MIT, published 2026-10-26) and `@huggingface/tokenizers` 0.2.0 (Apache-2.0, 2026-09-07, no
+  dependencies): the two browser parts transformers.js runs on. transformers.js 4.3.2 also depends on
+  `onnxruntime-node` 1.30.0 (301 MB unpacked, whose install script downloads CUDA binaries from
+  NuGet on Linux x64, outside the lockfile's integrity checks) and `sharp`, neither used in a browser,
+  and pins a development build of onnxruntime-web. What we write instead is small and unit-tested
+  (`features/search/embed.ts`: batching, truncation that keeps `[SEP]`, mean or CLS pooling,
+  normalisation). Transitive: onnxruntime-common, protobufjs, flatbuffers, long, guid-typescript,
+  platform. npm 12's install-script policy blocked protobufjs's postinstall, which only prints a
+  version-scheme warning; it stays blocked.
+- **Model: snowflake-arctic-embed-xs** (Apache-2.0, 22M parameters, 384 dimensions, CLS pooling, a
+  query prefix), int8 weights (23.7 MB, 16.0 MB gzipped), inputs cut at 256 tokens. The other
+  candidate, all-MiniLM-L6-v2 (Apache-2.0), is the same size and measured about as fast (the two
+  traded places between runs on this laptop), but its publishers' MTEB retrieval score (nDCG@10) is
+  41.95 against arctic-embed-xs's 50.15 (Snowflake's model card). Those scores are the publishers',
+  not ours; box 6 measures recall on our own fixture. English only.
+- **Device: WebAssembly.** Measured on an Intel UHD (gen-9) laptop GPU in Edge
+  (`bench/results/embedding-spike-local-2026-12-08.json`, 5 runs, medians), arctic-embed-xs:
+
+  | Runtime and weights | First visit downloads (gzip) | First load | Query  | Per passage (batch of 32) |
+  | ------------------- | ---------------------------- | ---------- | ------ | ------------------------- |
+  | WebAssembly, int8   | 19.9 MB                      | 3.1 s      | 24 ms  | 89 ms                     |
+  | WebGPU, fp16        | 49.1 MB                      | 8.9 s      | 69 ms  | 24 ms                     |
+  | WebGPU, int8        | 23.2 MB                      | 8.7 s      | 411 ms | 168 ms                    |
+
+  WebGPU with fp16 weights only wins on long batches, which indexing runs in the background over
+  changed blocks only; queries, start-up and the download all favour WebAssembly. Quantized (int8)
+  nodes have no WebGPU kernels and run on the CPU, which makes that mix slowest. So the app runs on
+  WebAssembly and ships int8 weights only; the WebGPU path stays in the code (`device: 'auto'`) for
+  the benchmark, to measure again on other hardware in M7. The load times are over localhost: they
+  hold compiling the WebAssembly and creating the session, not network transfer, which wasn't
+  measured.
+
+- **Only the runtime in use is fetched:** the worker imports `onnxruntime-web/wasm` (14.8 MB of
+  WebAssembly, 3.8 MB gzipped) or, for WebGPU, `onnxruntime-web/webgpu` (28.7 MB, 7.2 MB gzipped),
+  dynamically, one thread (no cross-origin isolation, so no shared memory).
+- **Model files from our own origin:** `scripts/fetch-models.mjs` downloads them at build time from
+  the pinned Hugging Face commit, checks each file's size and SHA-256 (a mismatch fails the build),
+  and puts them under `public/models/<model>/<commit>/` (gitignored); everything else there is
+  removed, so a build ships only the search model. Served with a year-long immutable cache (the
+  path holds the commit). No third-party origin in the CSP, and nothing about the user reaches
+  Hugging Face. CI caches the folder, keyed by `models.ts`.
+- **CSP:** `script-src` gains `'wasm-unsafe-eval'`, which allows compiling WebAssembly and nothing
+  else (JavaScript `eval` stays blocked). A control run without it fails to start the runtime, and
+  the search e2e spec runs under the production CSP from `vercel.json`.
+- **Tests:** the embedding math (`embed.test.ts`); an e2e spec that loads the real model in the
+  worker under the production CSP and checks unit vectors and that a query ranks the matching
+  passage first; the benchmark (`npm run bench:embedding`, Edge, needs a build with
+  `KNITPAD_ALL_MODELS=1 KNITPAD_TEST_HOOK=1`). The e2e and the benchmark reach the worker through
+  the e2e-only test hook (D44), so production bundles carry none of it.

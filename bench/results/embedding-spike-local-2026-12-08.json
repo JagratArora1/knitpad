@@ -1,0 +1,250 @@
+{
+  "benchmark": "embedding-spike",
+  "description": "First load (empty HTTP cache), warm load (HTTP cache filled) and embedding times of each candidate model in the app’s search worker, served by `vite preview` on localhost",
+  "date": "2026-12-08T07:13:46.535Z",
+  "runs": 5,
+  "unit": "ms (bytes for downloads)",
+  "notes": [
+    "Download bytes are the files a first visit fetches, raw and gzipped (gzip -6, Node zlib).",
+    "Served over localhost, so load times hold no network transfer: they are fetching from a local server, compiling the WebAssembly and creating the model session. On a real connection, transfer time comes on top; it was not measured.",
+    "firstLoad: a new browser context (empty HTTP cache); warmLoad: a second worker in the same context. Each load starts a fresh worker, which compiles the WebAssembly again.",
+    "Embedding times are the worker’s own time for one batch; firstQuery includes warm-up work."
+  ],
+  "runtimeWasm": [
+    {
+      "file": "ort-wasm-simd-threaded",
+      "bytes": 14848852,
+      "gzipBytes": 3836894
+    },
+    {
+      "file": "ort-wasm-simd-threaded.asyncify",
+      "bytes": 28747738,
+      "gzipBytes": 7201514
+    }
+  ],
+  "results": [
+    {
+      "model": "all-MiniLM-L6-v2",
+      "device": "wasm",
+      "weights": "int8",
+      "downloadBytes": {
+        "model": 23684397,
+        "modelGzip": 16017337,
+        "runtimeWasm": 14848852,
+        "runtimeWasmGzip": 3836894
+      },
+      "firstLoadMs": {
+        "median": 4723.5,
+        "p95": 6145.4
+      },
+      "warmLoadMs": {
+        "median": 3448,
+        "p95": 4669.5
+      },
+      "sessionCreateMs": {
+        "median": 1223.2,
+        "p95": 1498.3
+      },
+      "firstQueryMs": {
+        "median": 216.7,
+        "p95": 276.2
+      },
+      "queryMs": {
+        "median": 30,
+        "p95": 37.1
+      },
+      "perPassageMsInBatchOf32": {
+        "median": 101.9,
+        "p95": 111
+      }
+    },
+    {
+      "model": "all-MiniLM-L6-v2",
+      "device": "webgpu",
+      "weights": "int8",
+      "downloadBytes": {
+        "model": 23684397,
+        "modelGzip": 16017337,
+        "runtimeWasm": 28747738,
+        "runtimeWasmGzip": 7201514
+      },
+      "firstLoadMs": {
+        "median": 9510.2,
+        "p95": 10377.8
+      },
+      "warmLoadMs": {
+        "median": 9997.5,
+        "p95": 12006.5
+      },
+      "sessionCreateMs": {
+        "median": 4439.5,
+        "p95": 4869.9
+      },
+      "firstQueryMs": {
+        "median": 1734.3,
+        "p95": 2459
+      },
+      "queryMs": {
+        "median": 371,
+        "p95": 963.2
+      },
+      "perPassageMsInBatchOf32": {
+        "median": 192.2,
+        "p95": 292.7
+      }
+    },
+    {
+      "model": "all-MiniLM-L6-v2",
+      "device": "webgpu",
+      "weights": "fp16",
+      "downloadBytes": {
+        "model": 46009852,
+        "modelGzip": 41889875,
+        "runtimeWasm": 28747738,
+        "runtimeWasmGzip": 7201514
+      },
+      "firstLoadMs": {
+        "median": 8343.7,
+        "p95": 8840.9
+      },
+      "warmLoadMs": {
+        "median": 9691.1,
+        "p95": 12341.3
+      },
+      "sessionCreateMs": {
+        "median": 3354.7,
+        "p95": 3836.3
+      },
+      "firstQueryMs": {
+        "median": 866.9,
+        "p95": 1013
+      },
+      "queryMs": {
+        "median": 67.1,
+        "p95": 91.4
+      },
+      "perPassageMsInBatchOf32": {
+        "median": 26.3,
+        "p95": 27.8
+      }
+    },
+    {
+      "model": "snowflake-arctic-embed-xs",
+      "device": "wasm",
+      "weights": "int8",
+      "downloadBytes": {
+        "model": 23686074,
+        "modelGzip": 16019168,
+        "runtimeWasm": 14848852,
+        "runtimeWasmGzip": 3836894
+      },
+      "firstLoadMs": {
+        "median": 3076.5,
+        "p95": 5602.2
+      },
+      "warmLoadMs": {
+        "median": 2934.5,
+        "p95": 4571.3
+      },
+      "sessionCreateMs": {
+        "median": 1127.2,
+        "p95": 1363.9
+      },
+      "firstQueryMs": {
+        "median": 181.6,
+        "p95": 202.5
+      },
+      "queryMs": {
+        "median": 23.8,
+        "p95": 27
+      },
+      "perPassageMsInBatchOf32": {
+        "median": 88.6,
+        "p95": 158.7
+      }
+    },
+    {
+      "model": "snowflake-arctic-embed-xs",
+      "device": "webgpu",
+      "weights": "int8",
+      "downloadBytes": {
+        "model": 23686074,
+        "modelGzip": 16019168,
+        "runtimeWasm": 28747738,
+        "runtimeWasmGzip": 7201514
+      },
+      "firstLoadMs": {
+        "median": 8694.6,
+        "p95": 9577.6
+      },
+      "warmLoadMs": {
+        "median": 6364.6,
+        "p95": 8929.2
+      },
+      "sessionCreateMs": {
+        "median": 3626,
+        "p95": 4416.5
+      },
+      "firstQueryMs": {
+        "median": 1393.3,
+        "p95": 1674
+      },
+      "queryMs": {
+        "median": 411.2,
+        "p95": 486.8
+      },
+      "perPassageMsInBatchOf32": {
+        "median": 167.8,
+        "p95": 329.4
+      }
+    },
+    {
+      "model": "snowflake-arctic-embed-xs",
+      "device": "webgpu",
+      "weights": "fp16",
+      "downloadBytes": {
+        "model": 46010968,
+        "modelGzip": 41879546,
+        "runtimeWasm": 28747738,
+        "runtimeWasmGzip": 7201514
+      },
+      "firstLoadMs": {
+        "median": 8871.6,
+        "p95": 10428.4
+      },
+      "warmLoadMs": {
+        "median": 8815.8,
+        "p95": 9436
+      },
+      "sessionCreateMs": {
+        "median": 2902.4,
+        "p95": 3117.5
+      },
+      "firstQueryMs": {
+        "median": 796.2,
+        "p95": 920.9
+      },
+      "queryMs": {
+        "median": 68.8,
+        "p95": 115.8
+      },
+      "perPassageMsInBatchOf32": {
+        "median": 24.3,
+        "p95": 29.4
+      }
+    }
+  ],
+  "machine": {
+    "platform": "win32 10.0.26300",
+    "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz",
+    "cores": 8,
+    "memoryGiB": 16,
+    "gpu": "Intel(R) UHD Graphics (WebGPU adapter: intel gen-9)",
+    "browser": "Microsoft Edge 158.0.4370.61 (headless)",
+    "node": "v24.22.1"
+  },
+  "versions": {
+    "onnxruntime-web": "1.31.1",
+    "@huggingface/tokenizers": "0.2.0"
+  }
+}

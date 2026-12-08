@@ -20,7 +20,7 @@ flowchart LR
     YD["Y.Doc replicas<br/>(one per open document)"]
     IDB[("IndexedDB<br/>y-indexeddb")]
     SW["Service worker<br/>(Workbox precache)"]
-    WK["Search worker<br/>(transformers.js, M6)"]
+    WK["Search worker<br/>(onnxruntime-web, M6)"]
     UI <--> YD
     YD <--> IDB
     YD -. "text chunks" .-> WK
@@ -45,7 +45,7 @@ flowchart LR
 | Sync client **(M2)**          | `apps/web/src/lib/sync/`                                       | One `HocuspocusProviderWebsocket` shared by all open docs; a `HocuspocusProvider` per doc; token refresh; connection status and unsynced-change count (M3, D39); reconnects at once on `online` (D45).     |
 | Board **(M4)**                | `apps/web/src/features/board/`, `packages/shared/src/board.ts` | Board operations and fractional keys over the Y.Doc (shared, unit- and property-tested), and the UI: Pragmatic drag and drop plus our own keyboard path (D49).                                             |
 | History **(M5)**              | `apps/web/src/features/history/`, `apps/sync/src/versions/`    | Snapshots, preview and restore.                                                                                                                                                                            |
-| Search **(M6)**               | `apps/web/src/features/search/`                                | Web Worker that embeds text chunks on-device and ranks by cosine similarity.                                                                                                                               |
+| Search **(M6)**               | `apps/web/src/features/search/`                                | Web Worker that embeds text chunks on-device (onnxruntime-web, D56) and ranks by cosine similarity.                                                                                                        |
 | Shared package **(M0)**       | `packages/shared/src/`                                         | Doc naming (`ws/<workspaceId>/<kind>/<docId>`), roles and actions, Y.Doc field names, plain-data types. Isomorphic: no DOM or Node types.                                                                  |
 | Sync server **(M0–M4)**       | `apps/sync/src/`                                               | `config.ts` (zod env), `logger.ts` (pino), `server.ts` (Hocuspocus + HTTP routes), `index.ts` (entry, signals); `auth/` and `store/` (M2); `accounts/` and `db/` (M4, D48). Later: `shares/`, `versions/`. |
 | Accounts **(M4)**             | `apps/sync/src/accounts/`, `apps/web/src/lib/account/`         | Sign-up, sign-in, Google, sessions, publishing workspaces (D48); the web app's account store and the `SyncAccess` that decides which open docs sync.                                                       |
@@ -441,8 +441,8 @@ base-uri 'self'; form-action 'self'; frame-ancestors 'none'`; `Referrer-Policy: 
   payment, USB and topics; `X-Content-Type-Options: nosniff`; `X-Frame-Options: DENY`;
   `Cross-Origin-Opener-Policy: same-origin`; HSTS.
 - **Keep the CSP in step with features:** M2/M8 add the sync origin to `connect-src`; M6 needs
-  `'wasm-unsafe-eval'` in `script-src` for the WASM fallback and the model host in `connect-src` (or
-  self-hosted model files). Inline styles are allowed because TipTap injects a `<style>` tag by default and
+  `'wasm-unsafe-eval'` in `script-src` for WebAssembly (added with D56; the model files are served
+  from this origin, so `connect-src` stays `'self'`). The search e2e spec runs under this CSP. Inline styles are allowed because TipTap injects a `<style>` tag by default and
   the collaboration caret sets `style` attributes; inline scripts are not allowed.
 
 **One site for the web app and the sync server (D48).** The session cookie is SameSite=Lax, so the
@@ -465,8 +465,8 @@ change needs a new deploy.
    named version, and of the automatic ones the newest, the newest of each hour for a day and of each
    day for 30 days. Yjs snapshots would need `gc: false`, which keeps every live document's deleted
    content forever.
-3. **Embedding model (decide in M6).** Must have ONNX weights usable by transformers.js 4, small download,
-   permissive license. Candidates to verify: all-MiniLM-L6-v2 family, newer small multilingual models.
+3. **Embedding model: decided (D56).** snowflake-arctic-embed-xs (Apache-2.0, 384 dimensions), int8
+   ONNX weights run by onnxruntime-web on WebAssembly, served from this origin. English only.
 4. **Drag and drop: decided (D49).** Pragmatic drag and drop for the pointer; our own keyboard path
    with live-region announcements.
 5. **Hosting for the sync server (decide in M8).** With Neon Postgres as the production database (D30), the

@@ -34,6 +34,13 @@ jobs:
           cache: npm
       - name: Tool versions
         run: node --version && npm --version
+      # The search model (M6, D56): fetched and hash-checked by every web build; cached so CI
+      # doesn't download it from Hugging Face each run. The key changes with the pinned files.
+      - name: Cache the search model
+        uses: actions/cache@v6
+        with:
+          path: apps/web/public/models
+          key: search-models-${{ hashFiles('apps/web/src/features/search/models.ts') }}
       - run: npm ci
       - run: npm run check
         env:
@@ -50,6 +57,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # The search model (M6, D56): fetched and hash-checked by every web build; cached so CI
+      # doesn't download it from Hugging Face each run. The key changes with the pinned files.
+      - name: Cache the search model
+        uses: actions/cache@v6
+        with:
+          path: apps/web/public/models
+          key: search-models-${{ hashFiles('apps/web/src/features/search/models.ts') }}
       - run: npm ci
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
@@ -132,6 +146,13 @@ jobs:
         run: npm install --global --before=2026-11-09 "vercel@$VERCEL_CLI_VERSION"
       - name: Pull preview settings and env
         run: vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
+      # The search model (M6, D56): fetched and hash-checked by every web build; cached so CI
+      # doesn't download it from Hugging Face each run. The key changes with the pinned files.
+      - name: Cache the search model
+        uses: actions/cache@v6
+        with:
+          path: apps/web/public/models
+          key: search-models-${{ hashFiles('apps/web/src/features/search/models.ts') }}
       - name: Build (npm ci, then vite build, per apps/web/vercel.json)
         run: vercel build --token="$VERCEL_TOKEN"
       - name: Deploy the prebuilt output
@@ -177,6 +198,13 @@ jobs:
         run: npm install --global --before=2026-11-09 "vercel@$VERCEL_CLI_VERSION"
       - name: Pull production settings and env
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      # The search model (M6, D56): fetched and hash-checked by every web build; cached so CI
+      # doesn't download it from Hugging Face each run. The key changes with the pinned files.
+      - name: Cache the search model
+        uses: actions/cache@v6
+        with:
+          path: apps/web/public/models
+          key: search-models-${{ hashFiles('apps/web/src/features/search/models.ts') }}
       - name: Build (npm ci, then vite build, per apps/web/vercel.json)
         run: vercel build --prod --token="$VERCEL_TOKEN"
       - name: Deploy the prebuilt output to production

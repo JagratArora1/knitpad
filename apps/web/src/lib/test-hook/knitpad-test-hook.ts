@@ -1,5 +1,8 @@
 import { formatDocName, isValidId, NOTE_FIELDS } from '@knitpad/shared';
 import * as Y from 'yjs';
+import type { Device, LoadStats, TextKind } from '../../features/search/embedder.ts';
+import { startEmbeddingWorker } from '../../features/search/embedding-worker.ts';
+import { CANDIDATE_MODELS, type WeightsKind } from '../../features/search/models.ts';
 import { LOCAL_ORIGIN } from '../crdt/origins.ts';
 import type { LocalStore } from '../local-store/index.ts';
 import type { SyncState, SyncStatusSource } from '../sync/sync-client.ts';
@@ -24,6 +27,31 @@ export interface KnitpadTestHook {
    * check that the sync server drops a viewer's changes (M4, D51).
    */
   readonly forceText: (text: string, name?: string) => Promise<void>;
+  /**
+   * Starts a fresh search worker, loads a model, embeds each batch in turn, and stops it (M6,
+   * D56): the e2e search spec and the embedding benchmark (bench/embedding-spike.mjs) use it.
+   */
+  readonly embeddingProbe: (options: EmbeddingProbeOptions) => Promise<EmbeddingProbe>;
+}
+
+export interface EmbeddingProbeOptions {
+  /** A candidate model's name; the app's search model when absent. */
+  model?: string;
+  weights?: WeightsKind;
+  device?: Device | 'auto';
+  batches: string[][];
+  kind?: TextKind;
+}
+
+export interface EmbeddingProbe {
+  device: Device;
+  stats: LoadStats;
+  /** Wall time from starting the worker to the model being ready, as the page sees it. */
+  readyMs: number;
+  /** The worker's time for each batch. */
+  batchMs: number[];
+  /** The first batch's vectors, as plain arrays. */
+  vectors: number[][];
 }
 
 export interface NoteJson {
@@ -104,6 +132,31 @@ export function createTestHook(options: {
           content.insert(content.length, [paragraph]);
         }, LOCAL_ORIGIN);
       }),
+    async embeddingProbe({ model, weights, device, batches, kind = 'passage' }) {
+      const chosen =
+        model === undefined ? undefined : CANDIDATE_MODELS.find((m) => m.name === model);
+      if (model !== undefined && chosen === undefined) throw new Error(`unknown model ${model}`);
+      const start = performance.now();
+      const worker = startEmbeddingWorker({
+        ...(chosen === undefined ? {} : { model: chosen }),
+        ...(weights === undefined ? {} : { weights }),
+        ...(device === undefined ? {} : { device }),
+      });
+      try {
+        const loaded = await worker.ready;
+        const readyMs = performance.now() - start;
+        const batchMs: number[] = [];
+        let vectors: number[][] = [];
+        for (const [index, batch] of batches.entries()) {
+          const result = await worker.embed(batch, kind);
+          batchMs.push(result.ms);
+          if (index === 0) vectors = result.vectors.map((vector) => Array.from(vector));
+        }
+        return { device: loaded.device, stats: loaded.stats, readyMs, batchMs, vectors };
+      } finally {
+        worker.terminate();
+      }
+    },
   };
 }
 

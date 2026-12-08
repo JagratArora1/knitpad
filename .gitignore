@@ -3,6 +3,8 @@ node_modules/
 
 # Build output
 dist/
+# Search model files, fetched and checked at build time (scripts/fetch-models.mjs, D56)
+apps/web/public/models/
 dev-dist/
 *.tsbuildinfo
 
