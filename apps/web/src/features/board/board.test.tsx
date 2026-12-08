@@ -1,11 +1,14 @@
+import { addCard, addColumn } from '@knitpad/shared';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
 import { createLocalStore } from '../../lib/local-store/index.ts';
 import { memoryPersistence } from '../../lib/local-store/memory-persistence.ts';
 import { createAppRouter } from '../../router.tsx';
+import { Board } from './board.tsx';
 
 const WORKSPACE = 'workspace-test-01';
 
@@ -166,5 +169,87 @@ describe('board', { timeout: 15_000 }, () => {
     renderApp(path, data);
     await waitFor(() => expect(cardsIn('Done')).toEqual(['a']));
     expect(cardsIn('To do')).toEqual(['b']);
+  });
+
+  it('undoes and redoes this person’s changes with the buttons and the keyboard, announced', async () => {
+    const user = userEvent.setup();
+    await boardWithCards(user);
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    const redo = screen.getByRole('button', { name: 'Redo' });
+    expect(undo).not.toHaveAttribute('aria-disabled');
+    expect(redo).toHaveAttribute('aria-disabled', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Delete a' }));
+    await waitFor(() => expect(cardsIn('To do')).toEqual(['b']));
+    await user.click(undo);
+    await waitFor(() => expect(cardsIn('To do')).toEqual(['a', 'b']));
+    expect(screen.getByText('Undone.')).toBeInTheDocument();
+    expect(redo).not.toHaveAttribute('aria-disabled');
+    await user.click(redo);
+    await waitFor(() => expect(cardsIn('To do')).toEqual(['b']));
+    expect(screen.getByText('Redone.')).toBeInTheDocument();
+
+    // On the page, outside a text field (focus is on the Redo button).
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(cardsIn('To do')).toEqual(['a', 'b']));
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    await waitFor(() => expect(cardsIn('To do')).toEqual(['b']));
+    await user.keyboard('{Control>}z{/Control}{Control>}y{/Control}');
+    await waitFor(() => expect(cardsIn('To do')).toEqual(['b']));
+    await user.keyboard('{Control>}y{/Control}');
+    expect(screen.getByText('Nothing to redo.')).toBeInTheDocument();
+
+    // Each change is one step: deleting a, adding b, adding a, then the three starter columns.
+    for (let i = 0; i < 4; i += 1) await user.keyboard('{Control>}z{/Control}');
+    expect(await screen.findByRole('region', { name: 'Empty board' })).toBeVisible();
+    expect(undo).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Control>}z{/Control}');
+    expect(screen.getByText('Nothing to undo.')).toBeInTheDocument();
+  });
+
+  it('leaves Ctrl+Z in a text field to the field', async () => {
+    const user = userEvent.setup();
+    await boardWithCards(user);
+    await user.type(screen.getByRole('textbox', { name: 'New card in To do' }), 'draft');
+    await user.keyboard('{Control>}z{/Control}');
+    expect(cardsIn('To do')).toEqual(['a', 'b']);
+    expect(screen.queryByText('Undone.')).toBeNull();
+  });
+});
+
+describe('board undo with changes from another device', () => {
+  /** A board doc with one column, as if made on another device. */
+  function sharedBoard(): { here: Y.Doc; elsewhere: Y.Doc } {
+    const elsewhere = new Y.Doc();
+    addColumn(elsewhere, { id: 'col-todo', title: 'To do' }, 'remote');
+    const here = new Y.Doc();
+    Y.applyUpdate(here, Y.encodeStateAsUpdate(elsewhere), 'remote');
+    return { here, elsewhere };
+  }
+
+  it('takes back only this person’s change, never one that arrived from another device', async () => {
+    const user = userEvent.setup();
+    const { here, elsewhere } = sharedBoard();
+    render(<Board board={here} />);
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toHaveAttribute('aria-disabled', 'true');
+
+    act(() => {
+      addCard(elsewhere, { id: 'card-theirs', columnId: 'col-todo', title: 'theirs' }, 'remote');
+      Y.applyUpdate(here, Y.encodeStateAsUpdate(elsewhere), 'remote');
+    });
+    await waitFor(() => expect(cardsIn('To do')).toEqual(['theirs']));
+    expect(undo).toHaveAttribute('aria-disabled', 'true');
+
+    await user.type(screen.getByRole('textbox', { name: 'New card in To do' }), 'mine{Enter}');
+    await waitFor(() => expect(cardsIn('To do')).toEqual(['theirs', 'mine']));
+    await user.click(undo);
+    await waitFor(() => expect(cardsIn('To do')).toEqual(['theirs']));
+    expect(undo).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('offers no undo to a viewer', () => {
+    render(<Board board={sharedBoard().here} readOnly />);
+    expect(screen.queryByRole('group', { name: 'Undo and redo' })).toBeNull();
   });
 });

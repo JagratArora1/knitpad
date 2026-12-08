@@ -1,3 +1,4 @@
+export * from './board-undo.ts';
 export * from './board.ts';
 export * from './doc-names.ts';
 export * from './fractional-index.ts';

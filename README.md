@@ -5,7 +5,7 @@ without conflicts when it reconnects.**
 
 > Status: in development. Milestones M0 to M4 are complete: the offline editor, live collaboration, the
 > convergence proofs, kanban boards, and accounts, synced workspaces and share links, which work against a
-> local sync server until it is deployed (M8). M5 (version history and undo) is next. Features below are
+> local sync server until it is deployed (M8). M5 (version history and undo) is in progress: undo works. Features below are
 > **planned** unless marked as working. See [docs/PLAN.md](docs/PLAN.md).
 
 **Live:** <https://knitpad.jagratarora.com>: rich-text notes saved in your browser, usable offline as an
@@ -29,7 +29,7 @@ same document when they land, with no "conflict" dialog and no lost work.
 | Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Working (M2, M3); proven by the tests below                                                          |
 | Live collaboration with presence, cursors and avatars                                                     | Working (M2) with a local sync server; hosted in M8                                                  |
 | Share links with view or edit permission, enforced on the server                                          | Working with a local sync server (M4): expiring, revocable at once, read-only UI for viewers         |
-| Version history and snapshots with restore; per-user undo and redo                                        | Planned (M5)                                                                                         |
+| Version history and snapshots with restore; per-user undo and redo                                        | Undo and redo working for notes and boards (M5): each person's own changes only; history planned     |
 | On-device semantic search with WebGPU (transformers.js, WASM fallback); note text never leaves the device | Planned (M6, stretch)                                                                                |
 | No account needed locally; an account only to sync or share                                               | Working with a local sync server (M4): email and password, Google, publish a workspace; hosted in M8 |
 
@@ -150,6 +150,11 @@ What exists now (M0 to M3):
   column and card operations with random partial syncs; every copy must end identical, every card
   shown exactly once, each column in one total order. The keyboard path (pick up, move, drop,
   cancel, each step announced) is tested in components and in Playwright, with a mouse drag.
+- **Per-user undo** (M5, [D53](docs/DECISIONS.md)): undo takes back only your own changes, proven
+  with two live-synced editors and two board copies. The board property tests also undo and redo at
+  random; with Yjs's default undo settings they found cards that vanished from every copy and a
+  crash inside Yjs, so the board's undo changes two defaults, each pinned by a test that fails
+  without it.
 - **Accounts** (M4, [D48](docs/DECISIONS.md)): sign-up only creates the account when its emailed link
   is used, sessions are HttpOnly cookies stored hashed, Google sign-in uses PKCE and a verified ID
   token, and the server resolves every connection's role from workspace memberships. Tested on the

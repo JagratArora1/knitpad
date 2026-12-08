@@ -118,9 +118,9 @@ Install at start: a fractional-index library (or write one with tests: decide), 
 
 **Goal:** per-user undo, named and automatic versions, safe restore.
 
-Install at start: nothing new expected.
+Install at start: nothing new expected. Pull requests (D53): `m5/undo` (box 1), `m5/versions` (boxes 2 to 4), `m5/history` (box 5 and the acceptance test).
 
-- [ ] Per-user undo/redo: confirm TipTap Collaboration's Yjs undo only reverts the local user's changes (test with two docs); board `Y.UndoManager` with a local-origin `trackedOrigins`; keyboard shortcuts and toolbar buttons.
+- [x] Per-user undo/redo: confirm TipTap Collaboration's Yjs undo only reverts the local user's changes (test with two docs); board `Y.UndoManager` with a local-origin `trackedOrigins`; keyboard shortcuts and toolbar buttons. (D53: the board's manager overrides two Yjs defaults that lost cards in the property test.)
 - [ ] Decide snapshot strategy (ARCHITECTURE open question 2) and record it.
 - [ ] Server `versions` table; automatic snapshot after activity (e.g. every 10 minutes of edits, and on last disconnect); named versions on request; retention policy; tests.
 - [ ] Local-only workspaces keep versions in IndexedDB with the same API.

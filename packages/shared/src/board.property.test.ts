@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
+import { createBoardUndoManager } from './board-undo.ts';
 import {
   addCard,
   addColumn,
@@ -17,7 +18,8 @@ import { propertyParams } from './test-support/property.ts';
 
 /**
  * M4 property tests for the board (PLAN box 3, D49). 2 to 4 replicas apply random board operations,
- * and random pairs sync now and then (some never do: partitions). After a full exchange:
+ * undo and redo their own changes (M5, D53), and random pairs sync now and then (some never do:
+ * partitions). After a full exchange:
  * - every replica shows the same board;
  * - every card that exists is shown exactly once (in one column, or as a stray);
  * - each column's order is total: sorted by (position, id), no duplicates.
@@ -34,6 +36,8 @@ type Op =
   | { kind: 'editCard'; at: number; card: number; title: string }
   | { kind: 'deleteCard'; at: number; card: number }
   | { kind: 'moveCard'; at: number; card: number; column: number; index: number }
+  | { kind: 'undo'; at: number }
+  | { kind: 'redo'; at: number }
   | { kind: 'sync'; from: number; to: number };
 
 const at = fc.nat({ max: 3 });
@@ -61,6 +65,8 @@ const op: fc.Arbitrary<Op> = fc.oneof(
     }),
     weight: 5,
   },
+  { arbitrary: fc.record({ kind: fc.constant('undo' as const), at }), weight: 2 },
+  { arbitrary: fc.record({ kind: fc.constant('redo' as const), at }), weight: 1 },
   { arbitrary: fc.record({ kind: fc.constant('sync' as const), from: at, to: at }), weight: 3 },
 );
 
@@ -80,7 +86,11 @@ function sync(from: Y.Doc, to: Y.Doc): void {
 }
 
 /** Applies one operation where it is allowed on that replica; skipped otherwise, like a UI would. */
-function apply(doc: Y.Doc, operation: Exclude<Op, { kind: 'sync' }>, random: () => number): void {
+function apply(
+  doc: Y.Doc,
+  operation: Exclude<Op, { kind: 'sync' | 'undo' | 'redo' }>,
+  random: () => number,
+): void {
   const view = readBoard(doc);
   const columnIds = new Set(view.columns.map((c) => c.id));
   const cards = doc.getMap(BOARD_FIELDS.cards);
@@ -126,6 +136,151 @@ function shownCardIds(view: BoardView): string[] {
   return [...view.columns.flatMap((c) => c.cards), ...view.strays].map((c) => c.id);
 }
 
+/**
+ * Runs `ops` on `replicas` fresh replicas (after `setup`, made on the first and synced to all,
+ * untracked by undo), exchanges everything, and checks the invariants above.
+ */
+function runAndCheck(
+  replicas: number,
+  ops: readonly Op[],
+  seed: number,
+  setup: (doc: Y.Doc) => void = () => undefined,
+): void {
+  const docs = Array.from({ length: replicas }, (_, i) => {
+    const doc = new Y.Doc();
+    doc.clientID = i + 1;
+    return doc;
+  });
+  const first = docs[0];
+  if (first === undefined) return;
+  setup(first);
+  for (const doc of docs) if (doc !== first) sync(first, doc);
+  const randoms = docs.map((_, i) => seeded(seed + i * 7919));
+  // Every change its own undo step, however fast the test runs.
+  const undos = docs.map((doc) => createBoardUndoManager(doc, 'local', { captureTimeout: 0 }));
+  for (const operation of ops) {
+    if (operation.kind === 'sync') {
+      const from = docs[operation.from % replicas];
+      const to = docs[operation.to % replicas];
+      if (from !== undefined && to !== undefined && from !== to) sync(from, to);
+      continue;
+    }
+    if (operation.kind === 'undo' || operation.kind === 'redo') {
+      const undo = undos[operation.at % replicas];
+      if (operation.kind === 'undo') undo?.undo();
+      else undo?.redo();
+      continue;
+    }
+    const index = operation.at % replicas;
+    const doc = docs[index];
+    const random = randoms[index];
+    if (doc !== undefined && random !== undefined) apply(doc, operation, random);
+  }
+  // Full exchange: everyone gets everything.
+  for (const a of docs) for (const b of docs) if (a !== b) sync(a, b);
+
+  const views = docs.map(readBoard);
+  for (const view of views) expect(view).toEqual(views[0]);
+  const view = views[0];
+  if (view === undefined) return;
+
+  const shown = shownCardIds(view);
+  const existing = [...first.getMap(BOARD_FIELDS.cards).keys()];
+  expect([...shown].sort()).toEqual([...existing].sort());
+  expect(new Set(shown).size).toBe(shown.length);
+
+  for (const col of view.columns) {
+    const own = col.cards.filter((c) => !c.recovered);
+    const sorted = [...own].sort((a, b) =>
+      a.position === b.position ? (a.id < b.id ? -1 : 1) : a.position < b.position ? -1 : 1,
+    );
+    expect(own.map((c) => c.id)).toEqual(sorted.map((c) => c.id));
+    expect(own.every((c) => c.columnId === col.id)).toBe(true);
+  }
+  const known = new Set(view.columns.map((c) => c.id));
+  for (const c of [...view.columns.flatMap((col) => col.cards), ...view.strays]) {
+    expect(c.recovered).toBe(!known.has(c.columnId));
+  }
+}
+
+/**
+ * Undo's hard cases, made common (D53): two replicas, two cards on three existing columns. Each
+ * round, both replicas may change a card without seeing the other's change (a move, a rename, a
+ * delete or a re-add), they sync both ways, and then either may undo or redo. With Yjs's default
+ * undo this finds cards that vanish: a move undone after it won over a concurrent move, and a
+ * delete undone after a concurrent move.
+ */
+const fewCards = fc.nat({ max: 1 });
+const fewColumns = fc.nat({ max: 2 });
+
+function changeBy(replica: number): fc.Arbitrary<Op> {
+  const atReplica = fc.constant(replica);
+  return fc.oneof(
+    {
+      arbitrary: fc.record({
+        kind: fc.constant('moveCard' as const),
+        at: atReplica,
+        card: fewCards,
+        column: fewColumns,
+        index: fc.integer({ min: 0, max: 2 }),
+      }),
+      weight: 4,
+    },
+    {
+      arbitrary: fc.record({
+        kind: fc.constant('editCard' as const),
+        at: atReplica,
+        card: fewCards,
+        title,
+      }),
+      weight: 2,
+    },
+    {
+      arbitrary: fc.record({
+        kind: fc.constant('deleteCard' as const),
+        at: atReplica,
+        card: fewCards,
+      }),
+      weight: 1,
+    },
+    {
+      arbitrary: fc.record({
+        kind: fc.constant('addCard' as const),
+        at: atReplica,
+        card: fewCards,
+        column: fewColumns,
+      }),
+      weight: 1,
+    },
+  );
+}
+
+const undoOrRedo: fc.Arbitrary<Op> = fc.record({
+  kind: fc.constantFrom('undo' as const, 'undo' as const, 'redo' as const),
+  at: fc.nat({ max: 1 }),
+});
+
+const round: fc.Arbitrary<Op[]> = fc
+  .tuple(
+    fc.option(changeBy(0), { nil: null }),
+    fc.option(changeBy(1), { nil: null }),
+    fc.array(undoOrRedo, { maxLength: 2 }),
+  )
+  .map(([first, second, after]) => [
+    ...(first === null ? [] : [first]),
+    ...(second === null ? [] : [second]),
+    { kind: 'sync', from: 0, to: 1 },
+    { kind: 'sync', from: 1, to: 0 },
+    ...after,
+  ]);
+
+function threeColumnsTwoCards(doc: Y.Doc): void {
+  for (const id of COLUMN_IDS.slice(0, 3)) addColumn(doc, { id, title: id }, 'setup');
+  for (const id of CARD_IDS.slice(0, 2)) {
+    addCard(doc, { id, columnId: COLUMN_IDS[0], title: id }, 'setup');
+  }
+}
+
 describe('board operations converge (property)', () => {
   it('every replica ends with the same board; each card once; a total order', () => {
     fc.assert(
@@ -133,51 +288,16 @@ describe('board operations converge (property)', () => {
         fc.integer({ min: 2, max: 4 }),
         fc.array(op, { minLength: 1, maxLength: 60 }),
         fc.integer(),
-        (replicas, ops, seed) => {
-          const docs = Array.from({ length: replicas }, (_, i) => {
-            const doc = new Y.Doc();
-            doc.clientID = i + 1;
-            return doc;
-          });
-          const randoms = docs.map((_, i) => seeded(seed + i * 7919));
-          for (const operation of ops) {
-            if (operation.kind === 'sync') {
-              const from = docs[operation.from % replicas];
-              const to = docs[operation.to % replicas];
-              if (from !== undefined && to !== undefined && from !== to) sync(from, to);
-              continue;
-            }
-            const index = operation.at % replicas;
-            const doc = docs[index];
-            const random = randoms[index];
-            if (doc !== undefined && random !== undefined) apply(doc, operation, random);
-          }
-          // Full exchange: everyone gets everything.
-          for (const a of docs) for (const b of docs) if (a !== b) sync(a, b);
+        (replicas, ops, seed) => runAndCheck(replicas, ops, seed),
+      ),
+      propertyParams(),
+    );
+  });
 
-          const views = docs.map(readBoard);
-          for (const view of views) expect(view).toEqual(views[0]);
-          const view = views[0];
-          if (view === undefined) return;
-
-          const shown = shownCardIds(view);
-          const existing = [...(docs[0]?.getMap(BOARD_FIELDS.cards).keys() ?? [])];
-          expect([...shown].sort()).toEqual([...existing].sort());
-          expect(new Set(shown).size).toBe(shown.length);
-
-          for (const col of view.columns) {
-            const own = col.cards.filter((c) => !c.recovered);
-            const sorted = [...own].sort((a, b) =>
-              a.position === b.position ? (a.id < b.id ? -1 : 1) : a.position < b.position ? -1 : 1,
-            );
-            expect(own.map((c) => c.id)).toEqual(sorted.map((c) => c.id));
-            expect(own.every((c) => c.columnId === col.id)).toBe(true);
-          }
-          const known = new Set(view.columns.map((c) => c.id));
-          for (const c of [...view.columns.flatMap((col) => col.cards), ...view.strays]) {
-            expect(c.recovered).toBe(!known.has(c.columnId));
-          }
-        },
+  it('the same, in rounds of concurrent changes to two cards, each followed by undo or redo', () => {
+    fc.assert(
+      fc.property(fc.array(round, { minLength: 1, maxLength: 10 }), fc.integer(), (rounds, seed) =>
+        runAndCheck(2, rounds.flat(), seed, threeColumnsTwoCards),
       ),
       propertyParams(),
     );

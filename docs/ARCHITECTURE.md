@@ -289,6 +289,20 @@ Tested end to end in `e2e/tests/sharing.spec.ts` (D51): view and edit links, a v
 server as well as the UI, live edits through an edit link, and a revoked link that ends access at
 once and can't be opened again.
 
+### Per-user undo (M5, D53)
+
+Each person's undo takes back only their own changes. Undo managers track transactions by origin:
+the note editor's (y-prosemirror, through TipTap Collaboration) tracks its own binding's edits, and
+the board's tracks `LOCAL_ORIGIN` over `columns` and `cards`. Changes from other replicas arrive with
+other origins and are never undone, and history lives in memory only, per open doc.
+
+Undo is itself a forward edit that syncs like any other. On a board it puts back what the step
+changed (a card's column and position, a title) and brings deleted cards and columns back whole; if
+someone changed the same field since, the undo, as the last write, wins. The board's manager departs
+from two Yjs defaults that lost cards in the property tests (`ignoreRemoteMapChanges`, and a `clear`
+that keeps restorable items in memory); D53 has the cases. Shortcuts: Ctrl or Cmd+Z, Ctrl or
+Cmd+Shift+Z and Ctrl+Y, which text fields and dialogs keep for their own undo.
+
 ### Restore a version (M5)
 
 Restore is a forward edit, never a rewind: the client loads the snapshot into a scratch Y.Doc, reads it

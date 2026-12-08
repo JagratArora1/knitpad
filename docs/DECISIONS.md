@@ -1010,3 +1010,61 @@ revoked`; other members' connections are untouched.
   the root `.env` to use accounts, and the app-shell tests, which read that file, expect no sync
   server; with it set, one failed locally.
 - **No new dependencies.**
+
+## D53. M5's pull requests, and per-user undo for notes and boards
+
+- **Date:** 2026-12-08
+- **Context:** M5 starts. Its five boxes are grouped into pull requests as M4's were (D47). Box 1 is
+  per-user undo: each person's undo takes back their own changes, never a collaborator's.
+- **Pull requests (proposed; Jagrat can regroup):**
+  1. `m5/undo`: box 1, per-user undo for notes and boards.
+  2. `m5/versions`: boxes 2 to 4, the snapshot strategy (ARCHITECTURE open question 2), the server's
+     `versions` table with automatic and named versions and retention, and IndexedDB versions for
+     local-only workspaces behind the same API.
+  3. `m5/history`: box 5, the history panel, preview and restore (undoable), and the M5 acceptance
+     end-to-end test.
+- **Notes:** kept as they are. TipTap Collaboration 3.33.0 brings y-prosemirror's UndoManager (D23),
+  which tracks only transactions from this editor's binding, so changes from other replicas and the
+  app's own writes (the title, `LOCAL_ORIGIN`) are never undone. `editor-undo.test.ts` proves it with
+  two headless editors on live-synced replicas; making the editor track remote changes too fails 2
+  of its 3 tests. The shortcuts (Mod-Z, Shift-Mod-Z, Mod-Y) and toolbar buttons were already there.
+  The note and board titles are plain inputs and keep the browser's own undo.
+- **Boards:** `createBoardUndoManager` (`packages/shared/src/board-undo.ts`): a Yjs UndoManager over
+  `columns` and `cards` (not `meta`) that tracks `LOCAL_ORIGIN` only, with three settings that the
+  tests forced:
+  - **`ignoreRemoteMapChanges: true`.** A new board property (rounds of concurrent changes by two
+    replicas, a two-way sync, then random undo and redo) found that with Yjs 13.6.33's defaults cards
+    vanish from every replica: undoing a move that had won over a concurrent move empties the card's
+    column and position, and undoing a delete after someone moved the card brings it back with its
+    title only. With the defaults that property fails 10 runs in 10 at 100 cases each. With the
+    option, undo is a write like any other: it puts back what this step changed and brings deleted
+    cards back whole, and if someone changed the same field since, the last write (the undo) wins.
+    Considered: keeping the default and refusing the empty fields with a `deleteFilter`. That fixed
+    the first case (mutation-checked) but not the second, which needed per-step juggling of Yjs's
+    stacks.
+  - **A `clear` that releases nothing.** Yjs keeps deleted items an undo step may restore, and its
+    `clear` (run on the redo stack by every new change) releases the dropped steps' items and all
+    their ancestors, with no count of who else needs them. A card restored by an earlier undo can
+    then be garbage-collected once someone deletes it, and undoing an older step that refers to it
+    throws inside Yjs (a `TypeError`), whichever way the option above is set. The property found it
+    about once in 5,000 cases; a unit test now replays it, and fails without the override. Cost: items
+    this person's steps deleted stay in memory until the board closes. Not yet reported to Yjs:
+    that is a public post, so it is Jagrat's call.
+  - **`captureTimeout: 0`.** Every board change is one deliberate action (a move, a rename committed
+    with Enter, a delete), so each is one step; Yjs's 500 ms merge is meant for typing. "Add To do,
+    Doing and Done" now writes its three columns in one transaction, so it is one step.
+- **Board UI:** Undo and Redo buttons above the columns (`aria-disabled` rather than `disabled`, so
+  focus stays put after the last undo), and Ctrl or Cmd+Z, Ctrl or Cmd+Shift+Z and Ctrl+Y anywhere
+  on the board page except in a text field or a dialog, which keep their own undo. Each press is
+  announced ("Undone.", "Nothing to undo."). Viewers get neither. One manager per open board doc,
+  so history survives re-renders; Yjs destroys it with the doc. The undo and redo icons moved to
+  `components/undo-redo-icons.tsx`, shared with the editor toolbar.
+- **Tests:** 23 shared unit tests (every operation undone and redone, only local changes, the
+  concurrent cases above); the board property tests take random undo and redo, plus the new rounds
+  property, and pass 3 batches of 5,000 cases each; web tests for the shortcut rule, the board's
+  buttons, keys and announcements, a change from another device that undo leaves alone, and
+  viewers; the editor's two-replica test.
+- **Known limit:** the editor keeps y-prosemirror's UndoManager with Yjs's defaults, so the two Yjs
+  issues above could in principle reach the editor (an attribute such as a heading level, or an old
+  step about a restored block). Not seen; the editor property test doesn't undo yet.
+- **No new dependencies.**

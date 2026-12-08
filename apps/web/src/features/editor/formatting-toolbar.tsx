@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { RedoIcon, UndoIcon } from '../../components/undo-redo-icons.tsx';
 
 interface ToolbarAction {
   label: string;
@@ -146,22 +147,14 @@ const ACTIONS: readonly ToolbarAction[] = [
   {
     label: 'Undo',
     group: true,
-    icon: (
-      <Icon>
-        <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
-      </Icon>
-    ),
+    icon: <UndoIcon />,
     shortcut: 'Control+Z',
     run: (e) => e.chain().focus().undo().run(),
     canRun: (e) => e.can().undo(),
   },
   {
     label: 'Redo',
-    icon: (
-      <Icon>
-        <path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />
-      </Icon>
-    ),
+    icon: <RedoIcon />,
     shortcut: 'Control+Y',
     run: (e) => e.chain().focus().redo().run(),
     canRun: (e) => e.can().redo(),

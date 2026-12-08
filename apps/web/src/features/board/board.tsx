@@ -26,6 +26,9 @@ import {
   type KeyboardMove,
 } from './board-model.ts';
 import { isCardDragData, isCardTargetData, isColumnTargetData } from './drag-data.ts';
+import { UndoButtons } from './undo-buttons.tsx';
+import { historyCommand, type HistoryCommand } from './undo-shortcut.ts';
+import { useBoardUndo } from './use-board-undo.ts';
 import { useBoardView } from './use-board-view.ts';
 
 const STARTER_COLUMNS = ['To do', 'Doing', 'Done'] as const;
@@ -34,14 +37,24 @@ function cardTitle(view: ReturnType<typeof useBoardView>, cardId: string): strin
   return locate(view, cardId)?.card.title ?? '';
 }
 
+function historyMessage(command: HistoryCommand, done: boolean): string {
+  if (!done) return `Nothing to ${command}.`;
+  return command === 'undo' ? 'Undone.' : 'Redone.';
+}
+
 /**
  * A kanban board (M4): columns of cards from the board's Y.Doc, live. Cards move by pointer (drag
  * and drop) or by keyboard: on a card's grip, Space or Enter picks it up, the arrow keys move it
  * (shown in place, nothing written yet), Space or Enter drops it, Escape cancels. Each step is
  * announced in a live region. Both paths end in one `moveCard` write (D9).
+ *
+ * Undo and redo (M5, D53) take back this person's own steps only: buttons above the columns, and
+ * Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y (Cmd on a Mac) anywhere on the page outside a text field.
  */
 export function Board({ board, readOnly = false }: { board: Y.Doc; readOnly?: boolean }) {
   const view = useBoardView(board);
+  const history = useBoardUndo(board);
+  const { undo, redo } = history;
   const [move, setMove] = useState<KeyboardMove | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [focusTarget, setFocusTarget] = useState<{ cardId: string } | null>(null);
@@ -97,6 +110,19 @@ export function Board({ board, readOnly = false }: { board: Y.Doc; readOnly?: bo
       }),
     [board, readOnly],
   );
+
+  // Ctrl+Z and friends anywhere on the page, except where a text field or dialog has its own undo.
+  useEffect(() => {
+    if (readOnly) return;
+    function onKeyDown(event: globalThis.KeyboardEvent): void {
+      const command = historyCommand(event);
+      if (command === null) return;
+      event.preventDefault();
+      setAnnouncement(historyMessage(command, command === 'undo' ? undo() : redo()));
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [readOnly, undo, redo]);
 
   function onMoveKey(event: KeyboardEvent<HTMLButtonElement>, card: CardView): void {
     const pickOrDrop = event.key === ' ' || event.key === 'Enter';
@@ -162,6 +188,17 @@ export function Board({ board, readOnly = false }: { board: Y.Doc; readOnly?: bo
       <p aria-live="assertive" aria-atomic="true" className="sr-only">
         {announcement}
       </p>
+      {!readOnly && (
+        <div className="flex justify-end">
+          <UndoButtons
+            canUndo={history.canUndo}
+            canRedo={history.canRedo}
+            onCommand={(command) =>
+              setAnnouncement(historyMessage(command, command === 'undo' ? undo() : redo()))
+            }
+          />
+        </div>
+      )}
 
       {view.columns.length === 0 && (
         <section
@@ -177,9 +214,12 @@ export function Board({ board, readOnly = false }: { board: Y.Doc; readOnly?: bo
             <button
               type="button"
               onClick={() => {
-                for (const title of STARTER_COLUMNS) {
-                  addColumn(board, { id: createId(), title }, LOCAL_ORIGIN);
-                }
+                // One transaction, so one undo step takes back all three.
+                board.transact(() => {
+                  for (const title of STARTER_COLUMNS) {
+                    addColumn(board, { id: createId(), title }, LOCAL_ORIGIN);
+                  }
+                }, LOCAL_ORIGIN);
               }}
               className="kp-press rounded-xl bg-ink px-4 py-2 font-medium text-canvas shadow-lift"
             >
