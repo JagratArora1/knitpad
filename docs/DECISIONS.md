@@ -1199,3 +1199,51 @@ revoked`; other members' connections are untouched.
   passage first; the benchmark (`npm run bench:embedding`, Edge, needs a build with
   `KNITPAD_ALL_MODELS=1 KNITPAD_TEST_HOOK=1`). The e2e and the benchmark reach the worker through
   the e2e-only test hook (D44), so production bundles carry none of it.
+
+## D57. The search index: chunks per block, one IndexedDB record per note, brute-force top-k
+
+- **Date:** 2026-12-08
+- **Context:** M6 boxes 2 and 3: chunk notes, re-embed only what changed, store the vectors in
+  IndexedDB, rank by cosine similarity in the worker, and benchmark at 10k chunks.
+- **Chunks:** a note's title, then each text block (paragraph, heading, code block) wherever it
+  sits (lists, quotes), in document order, with its block number, so a result can jump to the
+  block (box 4). Whitespace is collapsed, empty blocks are skipped (but counted), and a chunk is cut
+  at 2,000 characters (the model reads about the first 256 tokens). Board cards aren't indexed:
+  their titles are a few words, and a card linked to a note is found through the note.
+- **Only changed text is embedded:** each chunk's key is the SHA-256 of the model (name and pinned
+  commit) and its text; a note's state key hashes the model and all its chunks. Re-indexing a note
+  first compares state keys (unchanged, or only formatting changed: one read, nothing embedded),
+  then reuses the vector of every chunk whose text it already had, and embeds the rest. A new model
+  changes every key, so everything is embedded again.
+- **Debounce:** the main thread re-indexes a note 1.5 s after its last change
+  (`note-indexer.ts`); a workspace change (a note deleted here or elsewhere) drops deleted notes
+  from the index 1.5 s after it settles; an `indexAll` pass covers every note (an unchanged one
+  costs a lookup). The indexer reads notes through the local store, so an open note is the
+  editor's own Y.Doc. When indexing starts, and with it the model's first download (19.9 MB
+  gzipped, D56), is box 4's decision, with the palette.
+- **Store: one record per note** in its own database `knitpad:search` (keyPath `docName`, index
+  `workspaceId`): the note's chunks and one `Float32Array` of all their vectors. The first layout,
+  one record per vector, took 3.0 s to read 10k chunks back and 9.7 s to write them in Edge (one
+  trial run of the benchmark, not kept);
+  IndexedDB's cost is per record, and per note it is 0.17 s and 0.86 s. That gives up reusing a
+  vector across notes, which matters little (the same paragraph in two notes is rare). The store
+  keeps one connection and closes it on `versionchange`, so "Sign out and clear this device" (which
+  now deletes every `knitpad:` database) never waits on it.
+- **Ranking:** brute force: one dot product per chunk over unit vectors (cosine similarity), keeping
+  the best k in a sorted array. The worker keeps a workspace's vectors as one matrix in memory
+  after the first search, until a change in that workspace drops it. The scan grows linearly with
+  the chunk count (21 ms at 10k on this laptop); an approximate index (HNSW) can come if workspaces
+  grow by an order of magnitude. Unrolling the loop saved about 8 ms per 10k chunks in Node; not
+  done, for clarity.
+- **Measured** (`npm run bench:search`, `bench/results/search-top-k-local-2026-12-08.json`: 10,000
+  chunks as 100 notes × 100 blocks with random unit vectors, 384 dimensions, top 10, Edge 158 on an
+  i5-10310U, 5 runs, medians with p95): writing 857 ms (1,338); reading back into a matrix 172 ms
+  (246); the scan alone 20.9 ms (33.8); a search through the worker, embedding the query
+  included, 70 ms (93), which meets ARCHITECTURE's target of under 100 ms; the first search in a new
+  worker, which also reads the index, 534 ms (694).
+- **Tests:** chunking through the real editor; the index with a fake embedder (only changed text
+  embedded, unchanged notes skipped, deleted notes forgotten, the cached matrix dropped on change);
+  the store in fake-indexeddb, including deletion while open; top-k against a full sort (property
+  test); the indexer's debounce with fake timers; an e2e test in which a second worker finds the
+  index on disk and re-embeds only the edited block.
+- **No new dependencies.**

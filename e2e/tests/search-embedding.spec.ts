@@ -81,3 +81,78 @@ test('the search worker embeds on the device, and similar texts land close', asy
   const scores = passages.vectors.map((vector) => dot(query, vector));
   expect(scores.indexOf(Math.max(...scores))).toBe(0);
 });
+
+interface SearchProbe {
+  indexed: { skipped: boolean; embedded: number }[];
+  results: { hits: { docName: string; index: number; text: string; score: number }[] }[];
+}
+
+interface ProbeNote {
+  docName: string;
+  chunks: { kind: 'title' | 'block'; index: number; text: string }[];
+}
+
+function searchProbe(page: Page, notes: ProbeNote[], queries: string[]): Promise<SearchProbe> {
+  return page.evaluate(
+    (options) => {
+      const hook = (
+        window as unknown as {
+          __knitpad?: { searchProbe(options: unknown): Promise<SearchProbe> };
+        }
+      ).__knitpad;
+      if (hook === undefined) throw new Error('window.__knitpad is missing from the e2e build');
+      return hook.searchProbe(options);
+    },
+    { workspaceId: 'workspace-e2e', notes, queries, k: 3 },
+  );
+}
+
+const PLANS = 'ws/workspace-e2e/note/note-plans';
+const ERRANDS = 'ws/workspace-e2e/note/note-errands';
+
+test('the index lives in IndexedDB, and an edit re-embeds only the changed block', async ({
+  page,
+}) => {
+  // M6 boxes 2 and 3 (D57): two workers in a row, each loading the model on WebAssembly.
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await page.waitForFunction(() => '__knitpad' in window);
+
+  const plans: ProbeNote = {
+    docName: PLANS,
+    chunks: [
+      { kind: 'title', index: -1, text: 'Plans' },
+      { kind: 'block', index: 0, text: 'The launch review moved to Thursday afternoon.' },
+      {
+        kind: 'block',
+        index: 1,
+        text: 'The sync server needs a load test with two hundred clients.',
+      },
+    ],
+  };
+  const errands: ProbeNote = {
+    docName: ERRANDS,
+    chunks: [{ kind: 'block', index: 0, text: 'Buy oat milk, coffee beans and bread.' }],
+  };
+  const first = await searchProbe(page, [plans, errands], ['when is the launch review meeting?']);
+  expect(first.indexed).toEqual([
+    { skipped: false, embedded: 3 },
+    { skipped: false, embedded: 1 },
+  ]);
+  expect(first.results[0]?.hits[0]).toMatchObject({ docName: PLANS, index: 0 });
+
+  // A new worker (as after a reload) finds the index on disk: the unchanged note is skipped, and
+  // the edited one embeds just its changed block.
+  const edited: ProbeNote = {
+    ...plans,
+    chunks: plans.chunks.map((chunk) =>
+      chunk.index === 1 ? { ...chunk, text: 'The sync server passed its load test.' } : chunk,
+    ),
+  };
+  const second = await searchProbe(page, [edited, errands], ['groceries to pick up']);
+  expect(second.indexed).toEqual([
+    { skipped: false, embedded: 1 },
+    { skipped: true, embedded: 0 },
+  ]);
+  expect(second.results[0]?.hits[0]).toMatchObject({ docName: ERRANDS, index: 0 });
+});

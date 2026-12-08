@@ -6,6 +6,14 @@ import { CANDIDATE_MODELS, type WeightsKind } from '../../features/search/models
 import { LOCAL_ORIGIN } from '../crdt/origins.ts';
 import type { LocalStore } from '../local-store/index.ts';
 import type { SyncState, SyncStatusSource } from '../sync/sync-client.ts';
+import {
+  searchBench,
+  searchProbe,
+  type SearchBench,
+  type SearchBenchOptions,
+  type SearchProbe,
+  type SearchProbeOptions,
+} from './search-probes.ts';
 
 /**
  * What end-to-end tests read through `window.__knitpad` (M3, D44). Only builds made with
@@ -29,9 +37,13 @@ export interface KnitpadTestHook {
   readonly forceText: (text: string, name?: string) => Promise<void>;
   /**
    * Starts a fresh search worker, loads a model, embeds each batch in turn, and stops it (M6,
-   * D56): the e2e search spec and the embedding benchmark (bench/embedding-spike.mjs) use it.
+   * D56): the e2e search spec and the embedding benchmark (bench/embedding-spike.ts) use it.
    */
   readonly embeddingProbe: (options: EmbeddingProbeOptions) => Promise<EmbeddingProbe>;
+  /** Indexes chunks and runs queries through a fresh search worker (M6, D57; search-probes.ts). */
+  readonly searchProbe: (options: SearchProbeOptions) => Promise<SearchProbe>;
+  /** The 10k-chunk search benchmark (bench/search-top-k.ts; search-probes.ts). */
+  readonly searchBench: (options: SearchBenchOptions) => Promise<SearchBench>;
 }
 
 export interface EmbeddingProbeOptions {
@@ -157,6 +169,8 @@ export function createTestHook(options: {
         worker.terminate();
       }
     },
+    searchProbe,
+    searchBench,
   };
 }
 

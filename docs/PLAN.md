@@ -135,8 +135,8 @@ Install at start: nothing new expected. Pull requests (D53): `m5/undo` (box 1), 
 Install at start: `@huggingface/transformers` (4.x). (D56: `onnxruntime-web` and `@huggingface/tokenizers` instead, the two browser parts transformers.js is built on.) Pull requests (D56): `m6/spike` (box 1), `m6/index` (boxes 2 and 3), `m6/search` (boxes 4 to 6 and the acceptance).
 
 - [x] Spike in a Web Worker: load a small embedding model with `device: 'webgpu'`, fall back to WASM; record model download size and first-load time (measured). Decide the model (DECISIONS entry with license). (D56: snowflake-arctic-embed-xs, Apache-2.0, int8, on WebAssembly; `bench/results/embedding-spike-*`.)
-- [ ] Chunking by block; content-hash each chunk; debounce re-embedding; only changed chunks are re-embedded.
-- [ ] Vector store in IndexedDB (`Float32Array` per chunk); brute-force cosine top-k in the worker; benchmark at 10k chunks.
+- [x] Chunking by block; content-hash each chunk; debounce re-embedding; only changed chunks are re-embedded. (D57)
+- [x] Vector store in IndexedDB (`Float32Array` per chunk); brute-force cosine top-k in the worker; benchmark at 10k chunks. (D57: one `Float32Array` per note, measured faster; `bench/results/search-top-k-*`.)
 - [ ] Command palette (Ctrl/Cmd+K) using the ARIA combobox pattern; results jump to the block.
 - [ ] Privacy e2e: intercept every request during indexing and search; fail if any request body or URL contains note text; model files cached for offline use.
 - [ ] Relevance check on a small labelled fixture set; report recall@5 as measured.

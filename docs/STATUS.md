@@ -1,19 +1,19 @@
 # Status
 
-**Current milestone:** M6 (on-device semantic search), in progress: box 1 of 6 done on `m6/spike` (D56). M5 ✅.
+**Current milestone:** M6 (on-device semantic search), in progress: boxes 1 to 3 of 6 done (D56, D57); box 1 merged (#18), boxes 2 and 3 on `m6/index`. M5 ✅.
 **Live:** https://knitpad.jagratarora.com, deployed by CI after every green push to `main`. Still local-only (no sync server until M8), so accounts, sharing and server versions aren't live there; boards and local versions are.
 **Workflow (D41, D47, D53, D56):** a branch and pull request per planned group of tasks; codewarden reviews each PR; merged by fast-forward when CI is green.
 
-## Last session (2026-12-08): M5 finished, M6 box 1
+## Last session (2026-12-08): M6 boxes 1 to 3
 
-- **M5 (D53 to D55, PRs #15 to #17):** per-user undo, versions on the server or in IndexedDB, a History dialog with restore as one undo step. Acceptance in `e2e/tests/history.spec.ts`.
-- **M6's PRs (D56):** `m6/spike` (box 1), `m6/index` (boxes 2 and 3), `m6/search` (boxes 4 to 6).
-- **M6 box 1 (D56):** `onnxruntime-web` + `@huggingface/tokenizers` instead of transformers.js (which drags in 301 MB of `onnxruntime-node` with a CUDA download). Model snowflake-arctic-embed-xs (Apache-2.0), int8, on WebAssembly; WebGPU measured and slower except for long batches on this laptop's GPU (`bench/results/embedding-spike-local-2026-12-08.json`). Model files fetched at build time from a pinned commit, SHA-256 checked, served from our origin; CSP gains `'wasm-unsafe-eval'`. The worker is in `apps/web/src/features/search/`; only the test hook uses it so far.
+- **Box 1 (D56, PR #18, merged and deployed):** `onnxruntime-web` + `@huggingface/tokenizers`; snowflake-arctic-embed-xs, int8, on WebAssembly, in a Web Worker; model files fetched at build time (pinned, SHA-256 checked) and served from our origin; CSP gains `'wasm-unsafe-eval'`.
+- **Boxes 2 and 3 (D57, `m6/index`):** `features/search/`: `chunks.ts` (title plus each text block), `search-index.ts` (state key and per-chunk text hashes; only changed text is embedded), `search-store.ts` (database `knitpad:search`, one record per note with a `Float32Array` of its vectors), `top-k.ts` (brute force), `note-indexer.ts` (main thread, 1.5 s debounce, forgets deleted notes). The worker answers `index`, `retain` and `search`. Clear-device now deletes every `knitpad:` database.
+- **Measured (`npm run bench:search`, 10k chunks, Edge):** search through the worker 70 ms median (93 p95), query embedding included; first search in a new worker 534 ms; scan alone 21 ms. One record per vector was about 18 times slower to read back in a trial run, hence one per note (D57).
 
 ## Next task (exact)
 
-1. Merge `m6/spike` once CI and codewarden pass (fast-forward, D41). Watch the preview deploy: the build now carries 23.7 MB of model and 43.6 MB of WebAssembly.
-2. `m6/index`, PLAN M6 box 2: chunk notes by block (board cards too?), content-hash each chunk, debounce re-embedding, re-embed only changed chunks; then box 3, the IndexedDB vector store and top-k with a 10k-chunk benchmark.
+1. Merge `m6/index` once CI and codewarden pass (fast-forward, D41).
+2. `m6/search`, PLAN M6 box 4: a Ctrl/Cmd+K palette using the ARIA combobox pattern; results jump to the block (chunk `index` = text block number). Wire the indexer into the app: start the worker and `indexAll` when the palette is first opened, and on later visits once search has been used (a `knitpad:` localStorage flag); call `noteChanged` from the note page. Then box 5 (privacy e2e, offline model cache with Workbox) and box 6 (recall@5 on a labelled fixture).
 
 ## Open issues
 
@@ -29,7 +29,7 @@
 
 ## Last verified (2026-12-08)
 
-`m5/history` (PR #17): CI green. On `m6/spike`: `npm run check`, the search e2e spec, and `npm run bench:embedding` (Edge 158, 5 runs per configuration).
+`m6/spike` (PR #18): CI green, deployed to production with smoke checks. On `m6/index`: `npm run check`, the search e2e spec (2 tests), `npm run bench:search` (Edge 158, 5 runs).
 
 ## Jagrat must do or decide
 

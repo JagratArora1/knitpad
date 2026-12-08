@@ -45,7 +45,7 @@ flowchart LR
 | Sync client **(M2)**          | `apps/web/src/lib/sync/`                                       | One `HocuspocusProviderWebsocket` shared by all open docs; a `HocuspocusProvider` per doc; token refresh; connection status and unsynced-change count (M3, D39); reconnects at once on `online` (D45).     |
 | Board **(M4)**                | `apps/web/src/features/board/`, `packages/shared/src/board.ts` | Board operations and fractional keys over the Y.Doc (shared, unit- and property-tested), and the UI: Pragmatic drag and drop plus our own keyboard path (D49).                                             |
 | History **(M5)**              | `apps/web/src/features/history/`, `apps/sync/src/versions/`    | Snapshots, preview and restore.                                                                                                                                                                            |
-| Search **(M6)**               | `apps/web/src/features/search/`                                | Web Worker that embeds text chunks on-device (onnxruntime-web, D56) and ranks by cosine similarity.                                                                                                        |
+| Search **(M6)**               | `apps/web/src/features/search/`                                | Web Worker that embeds text chunks on-device (onnxruntime-web, D56), keeps them in IndexedDB and ranks by cosine similarity (D57).                                                                         |
 | Shared package **(M0)**       | `packages/shared/src/`                                         | Doc naming (`ws/<workspaceId>/<kind>/<docId>`), roles and actions, Y.Doc field names, plain-data types. Isomorphic: no DOM or Node types.                                                                  |
 | Sync server **(M0–M4)**       | `apps/sync/src/`                                               | `config.ts` (zod env), `logger.ts` (pino), `server.ts` (Hocuspocus + HTTP routes), `index.ts` (entry, signals); `auth/` and `store/` (M2); `accounts/` and `db/` (M4, D48). Later: `shares/`, `versions/`. |
 | Accounts **(M4)**             | `apps/sync/src/accounts/`, `apps/web/src/lib/account/`         | Sign-up, sign-in, Google, sessions, publishing workspaces (D48); the web app's account store and the `SyncAccess` that decides which open docs sync.                                                       |
@@ -121,6 +121,10 @@ to hide controls; the **server** is the only enforcement point: a read-only role
 One IndexedDB database per Y.Doc name (y-indexeddb's layout), plus the workspace index doc. Local-only
 workspaces use the same doc names as synced ones, so "publish to sync" (M4) is just connecting a
 provider: the CRDT merge uploads the local history.
+
+Two more databases hold what can be rebuilt from the docs: `knitpad:versions` (local version
+history, M5) and `knitpad:search` (the search index, M6). "Sign out and clear this device" deletes
+every `ws/…` and `knitpad:…` database.
 
 ## Protocols
 
@@ -338,6 +342,16 @@ any other edit, other users see it, and the restoring user can undo it in one st
 - **UI:** a History button opens a modal dialog: the versions, newest first; naming the current state;
   a read-only preview (a plain TipTap editor for notes, a board summary); and Restore, which asks
   first. Viewers can look but not name or restore.
+
+### Search index (M6, D57)
+
+Everything runs on the device. The main thread turns a note into chunks (its title and each text
+block, numbered in document order) and sends them to the search worker 1.5 s after the note's last
+change, or in an `indexAll` pass over the workspace. The worker hashes them (model and text), skips a
+note whose chunks haven't changed, embeds only text the note didn't have, and stores one IndexedDB
+record per note: its chunks and one `Float32Array` of their vectors. A search embeds the query and
+ranks every chunk of the workspace by dot product (cosine over unit vectors), from a matrix the worker
+keeps in memory until the workspace changes. Notes deleted from the workspace leave the index.
 
 ## Failure handling
 

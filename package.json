@@ -30,6 +30,7 @@
     "check:all": "npm run check && npm run test:e2e",
     "bench:embedding": "node bench/embedding-spike.ts",
     "bench:reconnect": "node bench/reconnect-sync.ts",
+    "bench:search": "node bench/search-top-k.ts",
     "bench:sync-latency": "node bench/sync-latency.ts"
   },
   "devDependencies": {
