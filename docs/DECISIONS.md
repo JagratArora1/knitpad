@@ -1109,3 +1109,34 @@ revoked`; other members' connections are untouched.
   one; an automatic version when the last person leaves); the IndexedDB source and the server
   source with a fake channel (offline, timeout, errors); clearing the device.
 - **No new dependencies.**
+
+## D55. Restoring a version: change the live document into it, as one undo step
+
+- **Date:** 2026-12-08
+- **Context:** M5 box 5 and the acceptance test: a history panel, a read-only preview, and restore
+  that reaches every client and that undo reverts (ARCHITECTURE, Restore a version).
+- **Decision:**
+  - **Notes** restore through the editor: the version's fragment, read from a scratch Y.Doc as
+    ProseMirror JSON (`yXmlFragmentToProsemirrorJSON` from @tiptap/y-tiptap, already a dependency),
+    is set as the editor's content. The binding writes only the difference, as one change the
+    editor's own undo tracks (D53); its capturing is stopped before and after, so the restore is
+    exactly one undo step. Writing the fragment directly with the app's origin was the alternative,
+    but the editor's undo only tracks the binding's own changes, so it couldn't be undone.
+  - **Boards** restore with `restoreBoard`: delete what the version lacks, re-create what is missing
+    under the old ids, and set only fields that differ, in one transaction with the local origin
+    (the board undo manager's tracked origin). It never replaces the columns or cards maps.
+  - The **title** of a note isn't restored: it is renamed in place in the workspace index and the
+    note's meta, outside the editor's undo, so restoring it would make undo incomplete.
+  - **UI:** one `VersionHistory` component for both, on `VersionSource` (D54): a History button and a
+    native modal dialog (as the share dialog, D50), versions newest first, a form to name the
+    current state, a preview (a non-collaborative, read-only TipTap editor for notes; columns and
+    cards for boards), and Restore behind a confirmation. Viewers see versions but can't name or
+    restore. A failed restore keeps the dialog open and says so.
+- **Tests:** `restoreBoard` unit and convergence tests (concurrent edits, two replicas restoring
+  different versions at once, malformed entries, no-op when equal); the board property tests save
+  and restore versions at random and check that each restore reproduces its version exactly (two
+  batches of 3,000 cases pass); note restore with two live-synced headless editors (equal to the
+  version on both, one undo step, never merged with typing, empty and unreadable versions); the
+  dialog in components; and the M5 acceptance in Playwright with two browsers, for a note and a
+  board.
+- **No new dependencies.**

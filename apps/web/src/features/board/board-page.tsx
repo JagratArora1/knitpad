@@ -3,7 +3,7 @@ import { useParams, useRouteContext } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
-import { useLocalAutoVersions } from '../../lib/versions/use-versions.ts';
+import { useLocalAutoVersions, useVersionSource } from '../../lib/versions/use-versions.ts';
 import { boardDocName, workspaceDocName } from '../workspace/default-workspace.ts';
 import { ReadOnlyNotice } from '../share/read-only-notice.tsx';
 import { useWorkspaceEntries } from '../workspace/use-workspace-entries.ts';
@@ -31,6 +31,7 @@ export function BoardPage() {
     entry === undefined ? null : boardDoc,
     !readOnly,
   );
+  const versions = useVersionSource(sync, boardName, entry === undefined ? null : boardDoc);
 
   useEffect(() => {
     if (boardDoc !== null && createdAt !== undefined && !readOnly) {
@@ -78,7 +79,7 @@ export function BoardPage() {
       {boardDoc === null ? (
         <Status text="Opening the board…" />
       ) : (
-        <Board board={boardDoc} readOnly={readOnly} />
+        <Board board={boardDoc} readOnly={readOnly} versions={versions} />
       )}
     </article>
   );

@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
+import { restoreBoard } from './board-restore.ts';
 import { createBoardUndoManager } from './board-undo.ts';
 import {
   addCard,
@@ -18,8 +19,9 @@ import { propertyParams } from './test-support/property.ts';
 
 /**
  * M4 property tests for the board (PLAN box 3, D49). 2 to 4 replicas apply random board operations,
- * undo and redo their own changes (M5, D53), and random pairs sync now and then (some never do:
- * partitions). After a full exchange:
+ * undo and redo their own changes (M5, D53), save versions and restore them (M5, D55), and random
+ * pairs sync now and then (some never do: partitions). A restore must reproduce its version
+ * exactly on that replica. After a full exchange:
  * - every replica shows the same board;
  * - every card that exists is shown exactly once (in one column, or as a stray);
  * - each column's order is total: sorted by (position, id), no duplicates.
@@ -38,6 +40,8 @@ type Op =
   | { kind: 'moveCard'; at: number; card: number; column: number; index: number }
   | { kind: 'undo'; at: number }
   | { kind: 'redo'; at: number }
+  | { kind: 'saveVersion'; at: number }
+  | { kind: 'restore'; at: number; version: number }
   | { kind: 'sync'; from: number; to: number };
 
 const at = fc.nat({ max: 3 });
@@ -67,6 +71,15 @@ const op: fc.Arbitrary<Op> = fc.oneof(
   },
   { arbitrary: fc.record({ kind: fc.constant('undo' as const), at }), weight: 2 },
   { arbitrary: fc.record({ kind: fc.constant('redo' as const), at }), weight: 1 },
+  { arbitrary: fc.record({ kind: fc.constant('saveVersion' as const), at }), weight: 1 },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant('restore' as const),
+      at,
+      version: fc.nat({ max: 3 }),
+    }),
+    weight: 1,
+  },
   { arbitrary: fc.record({ kind: fc.constant('sync' as const), from: at, to: at }), weight: 3 },
 );
 
@@ -88,7 +101,7 @@ function sync(from: Y.Doc, to: Y.Doc): void {
 /** Applies one operation where it is allowed on that replica; skipped otherwise, like a UI would. */
 function apply(
   doc: Y.Doc,
-  operation: Exclude<Op, { kind: 'sync' | 'undo' | 'redo' }>,
+  operation: Exclude<Op, { kind: 'sync' | 'undo' | 'redo' | 'saveVersion' | 'restore' }>,
   random: () => number,
 ): void {
   const view = readBoard(doc);
@@ -138,7 +151,8 @@ function shownCardIds(view: BoardView): string[] {
 
 /**
  * Runs `ops` on `replicas` fresh replicas (after `setup`, made on the first and synced to all,
- * untracked by undo), exchanges everything, and checks the invariants above.
+ * untracked by undo), exchanges everything, and checks the invariants above. The state after
+ * setup is the first saved version.
  */
 function runAndCheck(
   replicas: number,
@@ -158,7 +172,22 @@ function runAndCheck(
   const randoms = docs.map((_, i) => seeded(seed + i * 7919));
   // Every change its own undo step, however fast the test runs.
   const undos = docs.map((doc) => createBoardUndoManager(doc, 'local', { captureTimeout: 0 }));
+  const versions = [Y.encodeStateAsUpdate(first)];
   for (const operation of ops) {
+    if (operation.kind === 'saveVersion' || operation.kind === 'restore') {
+      const doc = docs[operation.at % replicas];
+      if (doc === undefined) continue;
+      if (operation.kind === 'saveVersion') {
+        versions.push(Y.encodeStateAsUpdate(doc));
+        continue;
+      }
+      const version = new Y.Doc();
+      const state = versions[operation.version % versions.length];
+      if (state !== undefined) Y.applyUpdate(version, state);
+      restoreBoard(doc, version, 'local');
+      expect(readBoard(doc)).toEqual(readBoard(version));
+      continue;
+    }
     if (operation.kind === 'sync') {
       const from = docs[operation.from % replicas];
       const to = docs[operation.to % replicas];
@@ -208,7 +237,7 @@ function runAndCheck(
  * round, both replicas may change a card without seeing the other's change (a move, a rename, a
  * delete or a re-add), they sync both ways, and then either may undo or redo. With Yjs's default
  * undo this finds cards that vanish: a move undone after it won over a concurrent move, and a
- * delete undone after a concurrent move.
+ * delete undone after a concurrent move. A change may also be restoring the board as it began.
  */
 const fewCards = fc.nat({ max: 1 });
 const fewColumns = fc.nat({ max: 2 });
@@ -249,6 +278,14 @@ function changeBy(replica: number): fc.Arbitrary<Op> {
         at: atReplica,
         card: fewCards,
         column: fewColumns,
+      }),
+      weight: 1,
+    },
+    {
+      arbitrary: fc.record({
+        kind: fc.constant('restore' as const),
+        at: atReplica,
+        version: fc.constant(0),
       }),
       weight: 1,
     },

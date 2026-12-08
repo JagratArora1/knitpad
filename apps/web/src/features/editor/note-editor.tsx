@@ -1,6 +1,10 @@
 import { EditorContent, useEditor } from '@tiptap/react';
 import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
+import type { VersionSource } from '../../lib/versions/version-source.ts';
+import { restoreNoteVersion } from '../history/note-version.ts';
+import { VersionHistory } from '../history/version-history.tsx';
+import { NoteVersionPreview } from '../history/version-previews.tsx';
 import { PeopleInNote } from './people-in-note.tsx';
 import { noteExtensions } from './extensions.ts';
 import { FormattingToolbar } from './formatting-toolbar.tsx';
@@ -16,6 +20,7 @@ export function NoteEditor({
   noteId,
   awareness = null,
   readOnly = false,
+  versions = null,
 }: {
   note: Y.Doc;
   workspace: Y.Doc;
@@ -24,6 +29,8 @@ export function NoteEditor({
   awareness?: Awareness | null;
   /** True for viewers (M4, D50): the text can be read and selected, not changed. */
   readOnly?: boolean;
+  /** The note's versions (M5, D55); null while they can't be reached. */
+  versions?: VersionSource | null;
 }) {
   const editor = useEditor(
     {
@@ -45,7 +52,16 @@ export function NoteEditor({
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <PeopleInNote awareness={awareness} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <VersionHistory
+          source={versions}
+          what="note"
+          readOnly={readOnly}
+          preview={(state) => <NoteVersionPreview state={state} />}
+          restore={(state) => restoreNoteVersion(editor, state)}
+        />
+        <PeopleInNote awareness={awareness} />
+      </div>
       <TitleField
         note={note}
         workspace={workspace}

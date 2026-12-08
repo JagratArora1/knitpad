@@ -5,7 +5,7 @@ import type * as Y from 'yjs';
 import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
 import { useYDoc } from '../../lib/local-store/index.ts';
 import { useDocAwareness } from '../../lib/sync/presence.ts';
-import { useLocalAutoVersions } from '../../lib/versions/use-versions.ts';
+import { useLocalAutoVersions, useVersionSource } from '../../lib/versions/use-versions.ts';
 import { noteDocName, workspaceDocName } from '../workspace/default-workspace.ts';
 import { ReadOnlyNotice } from '../share/read-only-notice.tsx';
 import { useWorkspaceEntries } from '../workspace/use-workspace-entries.ts';
@@ -54,6 +54,7 @@ function OpenNote({
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
   // Local-only notes keep their own versions; the server keeps synced ones' (D54).
   const autoVersionsFailed = useLocalAutoVersions(sync, noteName, ready, !readOnly);
+  const versions = useVersionSource(sync, noteName, ready);
 
   useEffect(() => {
     // A viewer's writes would never sync (the server drops them), so a viewer writes nothing.
@@ -91,6 +92,7 @@ function OpenNote({
           noteId={entry.id}
           awareness={awareness}
           readOnly={readOnly}
+          versions={versions}
         />
       )}
     </article>

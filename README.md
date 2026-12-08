@@ -3,9 +3,9 @@
 **Local-first collaborative notes and boards: works fully offline, and every device's edits merge
 without conflicts when it reconnects.**
 
-> Status: in development. Milestones M0 to M4 are complete: the offline editor, live collaboration, the
-> convergence proofs, kanban boards, and accounts, synced workspaces and share links, which work against a
-> local sync server until it is deployed (M8). M5 (version history and undo) is in progress: undo works. Features below are
+> Status: in development. Milestones M0 to M5 are complete: the offline editor, live collaboration, the
+> convergence proofs, kanban boards, accounts, synced workspaces and share links, and version history
+> with per-user undo, which sync against a local sync server until it is deployed (M8). Features below are
 > **planned** unless marked as working. See [docs/PLAN.md](docs/PLAN.md).
 
 **Live:** <https://knitpad.jagratarora.com>: rich-text notes saved in your browser, usable offline as an
@@ -29,7 +29,7 @@ same document when they land, with no "conflict" dialog and no lost work.
 | Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                           | Working (M2, M3); proven by the tests below                                                          |
 | Live collaboration with presence, cursors and avatars                                                     | Working (M2) with a local sync server; hosted in M8                                                  |
 | Share links with view or edit permission, enforced on the server                                          | Working with a local sync server (M4): expiring, revocable at once, read-only UI for viewers         |
-| Version history and snapshots with restore; per-user undo and redo                                        | Undo and redo working (M5); versions saved automatically and by name; browsing and restore next      |
+| Version history and snapshots with restore; per-user undo and redo                                        | Working (M5): automatic and named versions, preview, restore that undo takes back; per-user undo     |
 | On-device semantic search with WebGPU (transformers.js, WASM fallback); note text never leaves the device | Planned (M6, stretch)                                                                                |
 | No account needed locally; an account only to sync or share                                               | Working with a local sync server (M4): email and password, Google, publish a workspace; hosted in M8 |
 
@@ -155,6 +155,11 @@ What exists now (M0 to M3):
   random; with Yjs's default undo settings they found cards that vanished from every copy and a
   crash inside Yjs, so the board's undo changes two defaults, each pinned by a test that fails
   without it.
+- **Version history** (M5, [D54](docs/DECISIONS.md), [D55](docs/DECISIONS.md)): versions are full
+  copies kept on the server (or in the browser for local-only documents) with retention; restoring
+  one is a forward edit that syncs like any other and is one undo step. Playwright checks it with
+  two browsers, for a note and a board; the board property tests also save and restore versions at
+  random and check that a restore reproduces its version exactly.
 - **Accounts** (M4, [D48](docs/DECISIONS.md)): sign-up only creates the account when its emailed link
   is used, sessions are HttpOnly cookies stored hashed, Google sign-in uses PKCE and a verified ID
   token, and the server resolves every connection's role from workspace memberships. Tested on the
@@ -200,7 +205,7 @@ Planned proof (results will be published here only once measured):
 | **M2** ✅ | Sync server, live collaboration, presence and cursors                         |
 | **M3** ✅ | Offline edits and reconnect; convergence and property tests                   |
 | **M4** ✅ | Workspaces, kanban board, accounts, share links and permissions               |
-| M5        | Version history, snapshots, per-user undo                                     |
+| **M5** ✅ | Version history, snapshots, per-user undo                                     |
 | M6        | On-device semantic search (WebGPU)                                            |
 | M7        | Performance (large docs, lazy loading, bundle budget) and accessibility audit |
 | M8        | Sync server deploy, blog post with measured numbers, demo video (web is live) |

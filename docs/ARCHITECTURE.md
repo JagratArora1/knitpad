@@ -322,11 +322,22 @@ current state. A local-only document's versions follow the same rules in this br
 is left or the page is hidden. Both sit behind one `VersionSource` interface
 (`apps/web/src/lib/versions`). Clearing the device deletes the local ones.
 
-### Restore a version (M5)
+### Restore a version (M5, D55)
 
-Restore is a forward edit, never a rewind: the client loads the snapshot into a scratch Y.Doc, reads it
-as ProseMirror JSON, and replaces the live document content in one local transaction. That change syncs
-like any other edit, other users see it, and the restoring user can undo it.
+Restore is a forward edit, never a rewind: the client loads the version into a scratch Y.Doc that
+nothing syncs, and changes the live document into it in one local transaction. That change syncs like
+any other edit, other users see it, and the restoring user can undo it in one step.
+
+- **Notes:** the version is read as ProseMirror JSON and set as the editor's content in one editor
+  transaction. The Yjs binding writes only the difference into the fragment, and the editor's undo
+  (which tracks only the binding, D53) takes it back; capturing stops around it, so it never merges
+  with typing. The title is not part of it: titles are renamed in place, outside the editor's undo.
+- **Boards:** `restoreBoard` (packages/shared) deletes the columns and cards the version lacks,
+  re-creates missing ones under their old ids, and sets only the fields that differ, with the local
+  origin, so the board's undo takes it back. Fields it leaves alone keep concurrent edits.
+- **UI:** a History button opens a modal dialog: the versions, newest first; naming the current state;
+  a read-only preview (a plain TipTap editor for notes, a board summary); and Restore, which asks
+  first. Viewers can look but not name or restore.
 
 ## Failure handling
 

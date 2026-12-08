@@ -1,18 +1,19 @@
 # Status
 
-**Current milestone:** M5 (version history, snapshots, undo), in progress: boxes 1 to 4 of 5 done (box 1 merged; 2 to 4 on `m5/versions`, D54). M4 ✅.
-**Live:** https://knitpad.jagratarora.com, deployed by CI after every green push to `main`. Still local-only (no sync server until M8), so accounts and sharing aren't live there; boards are.
+**Current milestone:** M6 (on-device semantic search), not started. M5 ✅ once `m5/history` merges (its acceptance passes locally).
+**Live:** https://knitpad.jagratarora.com, deployed by CI after every green push to `main`. Still local-only (no sync server until M8), so accounts, sharing and server versions aren't live there; boards and local versions are.
 **Workflow (D41, D47, D53):** a branch and pull request per planned group of tasks; codewarden reviews each PR; merged by fast-forward when CI is green.
 
-## Last session (2026-12-08): M5 boxes 1 to 4
+## Last session (2026-12-08): all of M5
 
-- **Box 1, per-user undo (D53, merged as PR #15):** notes via TipTap's own undo (proven per-user with two synced editors); boards via `createBoardUndoManager`, which works around Yjs 13.6.33 losing cards and throwing on `clear` (found by the property tests).
-- **Boxes 2 to 4, versions (D54):** full state copies with retention (named kept; automatic: newest, hourly for a day, daily for 30 days), never twice for the same state. Server: `versions` table in both stores, `versions/version-service.ts`, Hocuspocus stateless messages on the doc's own connection (viewers read, can't name). Local-only docs: the same rules in IndexedDB (`knitpad:versions`), deleted by "clear this device". One `VersionSource` API (`apps/web/src/lib/versions`) for box 5.
+- **Undo (D53, PR #15):** per-user undo for notes (TipTap's own) and boards (`createBoardUndoManager`, which works around two Yjs 13.6.33 defaults the property tests caught).
+- **Versions (D54, PR #16):** full state copies with retention, on the server (stateless messages on the doc's connection) or in IndexedDB for local-only docs, behind one `VersionSource`.
+- **History (D55, `m5/history`):** a History dialog for notes and boards: versions, naming, read-only preview, restore after a confirmation. Restore is a forward edit and one undo step (notes through the editor, boards via `restoreBoard`). M5 acceptance in `e2e/tests/history.spec.ts` (two browsers, note and board).
 
 ## Next task (exact)
 
-1. Merge `m5/versions` once CI and codewarden pass (fast-forward, D41).
-2. `m5/history`, PLAN M5 box 5: a history panel for notes and boards on `useVersionSource` (list, name a version, read-only preview), restore as a forward edit (ARCHITECTURE, Restore a version) that undo reverts; then the M5 acceptance e2e (restore on one client reaches the other; undo reverts it).
+1. Merge `m5/history` once CI and codewarden pass (fast-forward, D41); then M5 is done.
+2. M6: decide its PR grouping (as D47, D53), install `@huggingface/transformers` 4.x under the 14-day rule, then box 1: the Web Worker spike (WebGPU with WASM fallback), measured model size and first-load time, and a model decision with its license. Serving the model from our own origin avoids a new CSP origin (Deployment rules).
 
 ## Open issues
 
@@ -27,7 +28,7 @@
 
 ## Last verified (2026-12-08)
 
-On `m5/versions`: `npm run check:all` (see the PR's CI for the final counts). Board property tests: 3 batches of 5,000 cases each pass (`FC_RUNS=5000`).
+`m5/versions` (PR #16): CI green (check and e2e). On `m5/history`: `npm run check` (383 unit tests, 20 Postgres ones skipped); the history e2e (2 of 2); board property tests with restore, 2 batches of 3,000 cases (`FC_RUNS=3000`).
 
 ## Jagrat must do or decide
 

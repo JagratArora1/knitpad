@@ -124,9 +124,9 @@ Install at start: nothing new expected. Pull requests (D53): `m5/undo` (box 1), 
 - [x] Decide snapshot strategy (ARCHITECTURE open question 2) and record it. (D54: full copies with retention.)
 - [x] Server `versions` table; automatic snapshot after activity (e.g. every 10 minutes of edits, and on last disconnect); named versions on request; retention policy; tests.
 - [x] Local-only workspaces keep versions in IndexedDB with the same API.
-- [ ] History panel: list versions, read-only preview in a non-collaborative editor, restore as a forward edit with confirmation; restore is undoable; tests (restore content equals snapshot; restore syncs to another client).
+- [x] History panel: list versions, read-only preview in a non-collaborative editor, restore as a forward edit with confirmation; restore is undoable; tests (restore content equals snapshot; restore syncs to another client). (D55; boards too.)
 
-**Acceptance:** restoring a version on one client updates all connected clients, and undo reverts the restore.
+**Acceptance:** restoring a version on one client updates all connected clients, and undo reverts the restore. ✅ `e2e/tests/history.spec.ts`, for a note and a board.
 
 ## M6. On-device semantic search (WebGPU)
 

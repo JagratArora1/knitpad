@@ -24,3 +24,8 @@ export function UndoIcon() {
 export function RedoIcon() {
   return <LineIcon d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />;
 }
+
+/** A clock turning back: version history. */
+export function HistoryIcon() {
+  return <LineIcon d="M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5M12 7v5l3 2" />;
+}

@@ -14,6 +14,10 @@ import {
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type * as Y from 'yjs';
 import { LOCAL_ORIGIN } from '../../lib/crdt/origins.ts';
+import type { VersionSource } from '../../lib/versions/version-source.ts';
+import { restoreBoardVersion } from '../history/board-version.ts';
+import { VersionHistory } from '../history/version-history.tsx';
+import { BoardVersionPreview } from '../history/version-previews.tsx';
 import { BoardColumn } from './board-column.tsx';
 import {
   ANNOUNCE,
@@ -50,8 +54,18 @@ function historyMessage(command: HistoryCommand, done: boolean): string {
  *
  * Undo and redo (M5, D53) take back this person's own steps only: buttons above the columns, and
  * Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y (Cmd on a Mac) anywhere on the page outside a text field.
+ * History (M5, D55) lists the board's versions; restoring one is a single undo step.
  */
-export function Board({ board, readOnly = false }: { board: Y.Doc; readOnly?: boolean }) {
+export function Board({
+  board,
+  readOnly = false,
+  versions = null,
+}: {
+  board: Y.Doc;
+  readOnly?: boolean;
+  /** The board's versions (null while they can't be reached). */
+  versions?: VersionSource | null;
+}) {
   const view = useBoardView(board);
   const history = useBoardUndo(board);
   const { undo, redo } = history;
@@ -188,8 +202,15 @@ export function Board({ board, readOnly = false }: { board: Y.Doc; readOnly?: bo
       <p aria-live="assertive" aria-atomic="true" className="sr-only">
         {announcement}
       </p>
-      {!readOnly && (
-        <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <VersionHistory
+          source={versions}
+          what="board"
+          readOnly={readOnly}
+          preview={(state) => <BoardVersionPreview state={state} />}
+          restore={(state) => restoreBoardVersion(board, state)}
+        />
+        {!readOnly && (
           <UndoButtons
             canUndo={history.canUndo}
             canRedo={history.canRedo}
@@ -197,8 +218,8 @@ export function Board({ board, readOnly = false }: { board: Y.Doc; readOnly?: bo
               setAnnouncement(historyMessage(command, command === 'undo' ? undo() : redo()))
             }
           />
-        </div>
-      )}
+        )}
+      </div>
 
       {view.columns.length === 0 && (
         <section
