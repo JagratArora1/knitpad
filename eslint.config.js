@@ -18,6 +18,8 @@ export default defineConfig([
     '**/playwright-report/**',
     '**/test-results/**',
     '**/*.gen.ts',
+    // A VS Code extension's local runtime files (git-ignored by their own .gitignore).
+    '.github/modernize/**',
   ]),
 
   js.configs.recommended,

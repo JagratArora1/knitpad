@@ -28,6 +28,7 @@ function fakeApi(session: SessionInfo) {
     verifyEmail: vi.fn(() => Promise.resolve(ADA)),
     signIn: vi.fn(() => Promise.resolve(ADA)),
     signOut: vi.fn(() => Promise.resolve()),
+    deleteAccount: vi.fn((_confirmEmail: string) => Promise.resolve()),
     requestPasswordReset: vi.fn(() => Promise.resolve()),
     resetPassword: vi.fn(() => Promise.resolve(ADA)),
     connectToken: vi.fn(() => Promise.resolve({ token: 't', expiresAt: Date.now() + 900_000 })),

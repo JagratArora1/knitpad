@@ -35,7 +35,7 @@ describe('app shell', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
     expect(screen.getByText(`Last updated ${PRIVACY_UPDATED}`)).toBeInTheDocument();
     for (const section of [
-      'Right now',
+      'Where knitpad runs',
       'On your device',
       'If you create an account',
       'Sharing and editing together',

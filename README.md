@@ -3,14 +3,15 @@
 **Local-first collaborative notes and boards: works fully offline, and every device's edits merge
 without conflicts when it reconnects.**
 
-> Status: in development. Milestones M0 to M5 are complete: the offline editor, live collaboration, the
-> convergence proofs, kanban boards, accounts, synced workspaces and share links, and version history
-> with per-user undo, which sync against a local sync server until it is deployed (M8). Features below are
-> **planned** unless marked as working. See [docs/PLAN.md](docs/PLAN.md).
+> Status: milestones M0 to M7 are complete (M7 apart from a manual screen-reader pass): the offline
+> editor, live collaboration, the convergence proofs, kanban boards, accounts and share links, version
+> history with per-user undo, on-device search, and the performance and accessibility work. M8 (deploy,
+> write-up, demo) is under way: the web app and the sync server are both live. See
+> [docs/PLAN.md](docs/PLAN.md).
 
-**Live:** <https://knitpad.jagratarora.com>: rich-text notes saved in your browser, usable offline as an
-installable app. It runs local-only because the sync server isn't deployed yet (M8); collaboration works
-against a local sync server.
+**Live:** <https://knitpad.jagratarora.com>. Notes and boards are saved in your browser and work offline
+as an installable app, with no account. Sign up to sync a workspace between devices, edit together live
+and share it by link; the sync server runs on Fly.io with its data in Neon Postgres.
 
 ## The problem
 
@@ -22,16 +23,16 @@ same document when they land, with no "conflict" dialog and no lost work.
 
 ## Key features
 
-| Feature                                                                                          | Status                                                                                               |
-| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                           | Notes working (M1); boards working (M4), by mouse, touch or keyboard                                 |
-| Fully usable offline: installable PWA with IndexedDB persistence                                 | Working (M1), tested offline in Playwright                                                           |
-| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                  | Working (M2, M3); proven by the tests below                                                          |
-| Live collaboration with presence, cursors and avatars                                            | Working (M2) with a local sync server; hosted in M8                                                  |
-| Share links with view or edit permission, enforced on the server                                 | Working with a local sync server (M4): expiring, revocable at once, read-only UI for viewers         |
-| Version history and snapshots with restore; per-user undo and redo                               | Working (M5): automatic and named versions, preview, restore that undo takes back; per-user undo     |
-| On-device semantic search (ONNX Runtime Web; WebGPU measured); note text never leaves the device | Working (M6): Ctrl/Cmd+K finds notes by meaning and opens the matching block; works offline          |
-| No account needed locally; an account only to sync or share                                      | Working with a local sync server (M4): email and password, Google, publish a workspace; hosted in M8 |
+| Feature                                                                                          | Status                                                                                            |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Rich-text notes (TipTap / ProseMirror) and kanban boards in workspaces                           | Notes working (M1); boards working (M4), by mouse, touch or keyboard                              |
+| Fully usable offline: installable PWA with IndexedDB persistence                                 | Working (M1), tested offline in Playwright                                                        |
+| Conflict-free merging of offline edits on reconnect (Yjs CRDTs)                                  | Working (M2, M3); proven by the tests below                                                       |
+| Live collaboration with presence, cursors and avatars                                            | Working (M2), live since M8                                                                       |
+| Share links with view or edit permission, enforced on the server                                 | Working (M4): expiring, revocable at once, read-only UI for viewers                               |
+| Version history and snapshots with restore; per-user undo and redo                               | Working (M5): automatic and named versions, preview, restore that undo takes back; per-user undo  |
+| On-device semantic search (ONNX Runtime Web; WebGPU measured); note text never leaves the device | Working (M6): Ctrl/Cmd+K finds notes by meaning and opens the matching block; works offline       |
+| No account needed locally; an account only to sync or share                                      | Working (M4): email and password, Google, publish a workspace; delete the account in the app (M8) |
 
 ## Architecture
 
@@ -48,7 +49,7 @@ flowchart LR
   subgraph Sync["apps/sync (Node 24)"]
     HP["Hocuspocus<br/>Yjs sync + awareness"]
     AU["JWT auth +<br/>permissions"]
-    DB[("SQLite")]
+    DB[("SQLite (dev)<br/>Postgres on Neon (prod)")]
     HP --> AU
     HP <--> DB
   end
@@ -116,10 +117,10 @@ npm run test:e2e              # Playwright smoke tests
 
 ## Deployment
 
-| Part                                 | Where                                                                | Status                                             |
-| ------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------- |
-| `apps/web` (static Vite PWA)         | Vercel project `knitpad`, <https://knitpad.jagratarora.com>          | Live; local-only (`VITE_SYNC_URL` unset)           |
-| `apps/sync` (Hocuspocus, WebSockets) | Fly.io or Railway, with a volume for the SQLite file (decided in M8) | Not deployed; Vercel can't host a WebSocket server |
+| Part                                 | Where                                                             | Status                                                              |
+| ------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `apps/web` (static Vite PWA)         | Vercel project `knitpad`, <https://knitpad.jagratarora.com>       | Live, syncing with the server below                                 |
+| `apps/sync` (Hocuspocus, WebSockets) | Fly.io app `knitpad-sync`, <https://knitpad-sync.jagratarora.com> | Live; one machine, data in Neon Postgres ([D62](docs/DECISIONS.md)) |
 
 GitHub Actions deploys the web app only after CI passes: a pull request gets a preview deployment and a
 push to `main` a production deployment, each built on the runner with `vercel build` and uploaded with

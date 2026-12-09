@@ -308,3 +308,60 @@ describe('share links (D50)', () => {
     expect(await service.listShareLinks(ownerId, 'workspace-1')).toEqual([]);
   });
 });
+
+describe('deleting an account (D63)', () => {
+  it('removes the user, their owned workspaces and every row of theirs; nobody else loses a thing', async () => {
+    const ada = await signedUp('ada@example.test');
+    const bea = await signedUp('bea@example.test');
+    await service.publishWorkspace(ada.user.id, 'ada-ws-0001');
+    await service.publishWorkspace(ada.user.id, 'ada-ws-0002');
+    await service.publishWorkspace(bea.user.id, 'bea-ws-0001');
+    // Ada is an editor in Bea's workspace and made a link there; Bea is a viewer in Ada's.
+    await db.run(
+      'INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (?, ?, ?, ?)',
+      ['bea-ws-0001', ada.user.id, 'editor', clock],
+    );
+    await db.run(
+      'INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (?, ?, ?, ?)',
+      ['ada-ws-0001', bea.user.id, 'viewer', clock],
+    );
+    const input = { permission: 'view' as const, expiresInDays: null };
+    expect(await service.createShareLink(ada.user.id, 'bea-ws-0001', input)).not.toBeNull();
+    expect(await service.createShareLink(bea.user.id, 'bea-ws-0001', input)).not.toBeNull();
+    await service.requestPasswordReset('ada@example.test');
+    await service.signUp({ email: 'ada@example.test', password: PASSWORD, name: 'Again' });
+
+    expect(await service.deleteAccount(ada.user.id)).toEqual({
+      workspaceIds: ['ada-ws-0001', 'ada-ws-0002'],
+    });
+
+    expect(await service.userForSession(ada.token)).toBeNull();
+    expect((await service.signIn({ email: 'ada@example.test', password: PASSWORD })).ok).toBe(
+      false,
+    );
+    const count = async (query: string, params: string[]) =>
+      (await db.all<{ n: unknown }>(query, params)).map((row) => Number(row.n))[0];
+    for (const table of ['sessions', 'password_resets', 'memberships', 'share_links']) {
+      const column = table === 'share_links' ? 'created_by' : 'user_id';
+      expect(
+        await count(`SELECT count(*) AS n FROM ${table} WHERE ${column} = ?`, [ada.user.id]),
+      ).toBe(0);
+    }
+    expect(
+      await count('SELECT count(*) AS n FROM workspaces WHERE owner_id = ?', [ada.user.id]),
+    ).toBe(0);
+    expect(
+      await count('SELECT count(*) AS n FROM pending_signups WHERE email = ?', [
+        'ada@example.test',
+      ]),
+    ).toBe(0);
+    // Bea keeps her account, workspace and link, and is no longer in Ada's deleted workspace.
+    expect(await service.membershipsOf(bea.user.id)).toEqual([
+      { workspaceId: 'bea-ws-0001', role: 'owner' },
+    ]);
+    expect(await service.listShareLinks(bea.user.id, 'bea-ws-0001')).toHaveLength(1);
+    expect(await service.userForSession(bea.token)).not.toBeNull();
+    // Deleting again finds nobody.
+    expect(await service.deleteAccount(ada.user.id)).toBeNull();
+  });
+});

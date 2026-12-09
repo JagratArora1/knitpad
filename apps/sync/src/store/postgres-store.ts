@@ -1,5 +1,5 @@
 import postgres from 'postgres';
-import type { VersionKind, VersionRecord } from '@knitpad/shared';
+import { workspaceDocPrefix, type VersionKind, type VersionRecord } from '@knitpad/shared';
 import type { DocumentStore } from './document-store.ts';
 
 export interface PostgresStoreOptions {
@@ -117,6 +117,14 @@ export async function createPostgresStore(
     async deleteVersions(name, ids) {
       if (ids.length === 0) return;
       await sql`DELETE FROM ${versions} WHERE doc_name = ${name} AND id IN ${sql([...ids])}`;
+    },
+    async deleteWorkspace(workspaceId) {
+      const prefix = workspaceDocPrefix(workspaceId);
+      // starts_with, not LIKE: ids may contain `_`, which LIKE treats as a wildcard.
+      await sql.begin(async (tx) => {
+        await tx`DELETE FROM ${versions} WHERE starts_with(doc_name, ${prefix})`;
+        await tx`DELETE FROM ${table} WHERE starts_with(name, ${prefix})`;
+      });
     },
     async close() {
       if (closed) return;

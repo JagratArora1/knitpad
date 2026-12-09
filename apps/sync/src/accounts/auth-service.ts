@@ -306,6 +306,22 @@ export function createAuthService(options: {
       return roleForShareLink(link.permission);
     },
 
+    /**
+     * Deletes an account (D63): the user, their sessions and sign-in links, and the workspaces they
+     * own with every membership and share link in them. Returns those workspaces' ids, so the server
+     * can close their connections and delete their documents; null if there is no such user.
+     */
+    async deleteAccount(userId: string): Promise<{ workspaceIds: string[] } | null> {
+      return db.transaction(async (sql) => {
+        const tx = accountRepository(sql);
+        const user = await tx.userById(userId);
+        if (user === null) return null;
+        const workspaceIds = await tx.ownedWorkspaces(userId);
+        await tx.deleteUser(user);
+        return { workspaceIds };
+      });
+    },
+
     membershipsOf(userId: string): Promise<Membership[]> {
       return repo.membershipsOf(userId);
     },

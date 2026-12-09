@@ -8,3 +8,5 @@ test-results
 *.gen.ts
 *.sqlite
 data
+# A VS Code extension's local runtime files (git-ignored by their own .gitignore)
+.github/modernize

@@ -1,6 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { Database } from '@hocuspocus/extension-database';
-import { parseVersionRequest, SHARE_REVOKED_REASON, type VersionReply } from '@knitpad/shared';
+import {
+  ACCESS_ENDED_REASON,
+  parseDocName,
+  parseVersionRequest,
+  SHARE_REVOKED_REASON,
+  workspaceDocPrefix,
+  type VersionReply,
+} from '@knitpad/shared';
 import { Server } from '@hocuspocus/server';
 import * as Y from 'yjs';
 import { createAuthRoutes } from './accounts/auth-routes.ts';
@@ -49,6 +57,9 @@ const OUTBOX_PATH = '/dev/outbox';
 const WS_OPEN = 1;
 const VERSIONS_CHANGED: VersionReply = { t: 'versions/changed' };
 const PRUNE_INTERVAL_MS = 60 * 60 * 1000;
+/** How long an account deletion waits for its workspaces' documents to leave memory (D63). */
+const UNLOAD_WAIT_MS = 5_000;
+const UNLOAD_POLL_MS = 20;
 
 /** The close of a socket over its message rate limit (D60): an application code, as HTTP 429. */
 export const RATE_LIMITED = { code: 4429, reason: 'rate limited' } as const;
@@ -73,6 +84,17 @@ export function createSyncServer(
   const startedAt = Date.now();
   const { store, db } = deps;
   let stopped: Promise<void> | undefined;
+  /**
+   * Workspaces being deleted (D63): their documents' stores are dropped, so a document still in
+   * memory can't write its rows back after they are deleted.
+   */
+  const deleting = new Set<string>();
+  /** Store hooks running now; a deletion waits for them before it deletes rows. */
+  const storing = new Set<Promise<void>>();
+  const isDeleting = (documentName: string): boolean => {
+    const workspaceId = parseDocName(documentName)?.workspaceId;
+    return workspaceId !== undefined && deleting.has(workspaceId);
+  };
 
   let outbox: Outbox | null = null;
   let mailer: Mailer;
@@ -112,7 +134,7 @@ export function createSyncServer(
     // connections opened through it (members' connections are untouched). The client sees the
     // reason and stops syncing that workspace; a new connect with the old grant is refused (D50).
     onShareRevoked: (workspaceId, shareId) => {
-      const prefix = `ws/${workspaceId}/`;
+      const prefix = workspaceDocPrefix(workspaceId);
       let closed = 0;
       for (const [name, document] of server.hocuspocus.documents) {
         if (!name.startsWith(prefix)) continue;
@@ -125,8 +147,49 @@ export function createSyncServer(
       }
       logger.info({ workspaceId, shareId, closed }, 'share link revoked');
     },
+    onAccountDeleted: (userId, workspaceIds) => deleteAccountData(userId, workspaceIds),
     ...(deps.now ? { now: deps.now } : {}),
   });
+
+  /**
+   * After an account is deleted (D63): closes the connections to the workspaces it owned, and the
+   * account's own connections anywhere else, then deletes those workspaces' documents and versions.
+   * Documents left with no connection store (dropped, see `deleting`) and leave memory; the delete
+   * waits for that and for stores already running, so nothing writes a row back. Never throws: the
+   * account is already gone, and a failure here leaves only rows no one can reach.
+   */
+  async function deleteAccountData(userId: string, workspaceIds: readonly string[]): Promise<void> {
+    const prefixes = workspaceIds.map(workspaceDocPrefix);
+    const owned = (name: string): boolean => prefixes.some((prefix) => name.startsWith(prefix));
+    for (const id of workspaceIds) deleting.add(id);
+    let closed = 0;
+    for (const document of [...server.hocuspocus.documents.values()]) {
+      const inOwned = owned(document.name);
+      for (const connection of [...document.connections.keys()]) {
+        const context = connection.context as Partial<ConnectionContext> | undefined;
+        if (!inOwned && context?.userId !== userId) continue;
+        connection.close({ code: 4403, reason: ACCESS_ENDED_REASON });
+        closed += 1;
+      }
+    }
+    try {
+      const loaded = (): boolean => [...server.hocuspocus.documents.keys()].some(owned);
+      const deadline = Date.now() + UNLOAD_WAIT_MS;
+      while (loaded() && Date.now() < deadline) await sleep(UNLOAD_POLL_MS);
+      const unloaded = !loaded();
+      await Promise.allSettled([...storing]);
+      for (const id of workspaceIds) await store.deleteWorkspace(id);
+      // A document still in memory (an unusually slow unload) keeps its workspace's stores
+      // dropped until the server restarts, rather than writing its rows back.
+      if (unloaded) for (const id of workspaceIds) deleting.delete(id);
+      logger.info(
+        { userId, workspaces: workspaceIds.length, closed, unloaded },
+        'account data deleted',
+      );
+    } catch (error) {
+      logger.error({ err: error, userId }, 'deleting account documents failed');
+    }
+  }
 
   /**
    * Answers every plain HTTP request; WebSocket upgrades never reach it (Hocuspocus handles them).
@@ -261,20 +324,29 @@ export function createSyncServer(
           }
         },
         store: async ({ documentName, state, clientsCount, document }) => {
-          try {
-            await store.store(documentName, state);
-          } catch (error) {
-            // Never log the state itself: it is the document's content.
-            logger.error({ err: error, documentName }, 'document store failed');
-            throw error;
-          }
-          // Automatic versions (D54): a failure here must not fail the store itself.
-          try {
-            if (await versions.afterStore(documentName, state, clientsCount === 0)) {
-              document.broadcastStateless(JSON.stringify(VERSIONS_CHANGED));
+          if (isDeleting(documentName)) return;
+          const run = (async () => {
+            try {
+              await store.store(documentName, state);
+            } catch (error) {
+              // Never log the state itself: it is the document's content.
+              logger.error({ err: error, documentName }, 'document store failed');
+              throw error;
             }
-          } catch (error) {
-            logger.error({ err: error, documentName }, 'automatic version failed');
+            // Automatic versions (D54): a failure here must not fail the store itself.
+            try {
+              if (await versions.afterStore(documentName, state, clientsCount === 0)) {
+                document.broadcastStateless(JSON.stringify(VERSIONS_CHANGED));
+              }
+            } catch (error) {
+              logger.error({ err: error, documentName }, 'automatic version failed');
+            }
+          })();
+          storing.add(run);
+          try {
+            await run;
+          } finally {
+            storing.delete(run);
           }
         },
       }),

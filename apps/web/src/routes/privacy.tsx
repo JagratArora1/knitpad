@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
 /** When this policy last changed. Change it with the text (D52). */
-export const PRIVACY_UPDATED = '7 December 2026';
+export const PRIVACY_UPDATED = '9 December 2026';
 
-/** Where people ask about or delete their data: the portfolio's contact form (no address in code). */
+/** Where people ask about their data: the portfolio's contact form (no address in code). */
 export const CONTACT_URL = 'https://jagratarora.com/#contact';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -54,11 +54,13 @@ export function PrivacyPage() {
         </p>
       </header>
 
-      <Section id="privacy-now" title="Right now">
+      <Section id="privacy-hosts" title="Where knitpad runs">
         <p>
-          Accounts and sync aren’t live on this site yet, so nothing about you is stored on a
-          knitpad server. The site’s host, Vercel, keeps the usual request logs (such as IP address
-          and browser) needed to serve it.
+          The site is served by <strong>Vercel</strong>. The sync server runs on{' '}
+          <strong>Fly.io</strong>, in the US (Virginia), and your browser connects to it only when
+          you’re signed in or open a share link. Like any host, both see your IP address when your
+          browser connects, and Vercel keeps the usual request logs (such as IP address and browser)
+          needed to serve the site.
         </p>
       </Section>
 
@@ -110,8 +112,8 @@ export function PrivacyPage() {
           </li>
         </List>
         <p>
-          This is stored in a Postgres database run by <strong>Neon</strong>, in AWS US East (Ohio).
-          The sync server’s hosting provider will be named here when it goes live.
+          This is stored in a Postgres database run by <strong>Neon</strong>, in AWS US East (Ohio),
+          and handled by the sync server on Fly.io.
         </p>
         <p>
           Confirmation and password-reset emails are sent through <strong>Resend</strong>, which
@@ -153,8 +155,16 @@ export function PrivacyPage() {
             <strong>On one device:</strong> account menu, then “Sign out and clear this device”.
           </li>
           <li>
-            <strong>Your account and everything synced:</strong> ask through {contactLink}, and it
-            will be deleted. A delete button in the app is planned.
+            <strong>Your account and everything synced:</strong> account menu, then “Delete
+            account”. It deletes, at once, your account, its sessions and sign-in links, and every
+            workspace you published, with its notes, boards and history, and ends anyone’s access to
+            them. Notes on your devices stay unless you also choose to delete them from that
+            browser. Neon keeps a short restore history of the database, so deleted data leaves it
+            within that window.
+          </li>
+          <li>
+            <strong>Can’t sign in?</strong> Ask through {contactLink}, and your account will be
+            deleted.
           </li>
           <li>
             <strong>A share link:</strong> revoke it in the Share dialog at any time.

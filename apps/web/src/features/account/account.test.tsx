@@ -37,6 +37,10 @@ function fakeApi(initial: SessionInfo) {
       current = SIGNED_OUT;
       return Promise.resolve();
     }),
+    deleteAccount: vi.fn((_confirmEmail: string) => {
+      current = SIGNED_OUT;
+      return Promise.resolve();
+    }),
     requestPasswordReset: vi.fn((_email: string) => Promise.resolve()),
     resetPassword: vi.fn((_token: string, _password: string) => Promise.resolve(ADA)),
     connectToken: vi.fn(() => Promise.resolve({ token: 't', expiresAt: Date.now() + 900_000 })),
@@ -276,5 +280,42 @@ describe('account menu and workspace sync', () => {
     expect(initials('  ada  ')).toBe('A');
     expect(initials('Jean Paul Sartre')).toBe('JP');
     expect(initials('')).toBe('?');
+  });
+});
+
+describe('deleting the account (D63)', () => {
+  it('asks for the address, refuses a wrong one, then deletes and signs out', async () => {
+    const user = userEvent.setup();
+    const { api } = await renderApp('/', { ...SIGNED_OUT, user: ADA });
+    await user.click(await screen.findByRole('button', { name: 'Account: Ada Lovelace' }));
+    await user.click(screen.getByRole('button', { name: 'Delete account…' }));
+    const form = screen.getByRole('form', { name: 'Delete your account?' });
+    const field = within(form).getByLabelText('Type your email to confirm');
+    expect(field).toHaveFocus();
+
+    await user.type(field, 'someone@example.test');
+    await user.click(within(form).getByRole('button', { name: 'Delete account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Type your email address exactly');
+    expect(api.deleteAccount).not.toHaveBeenCalled();
+
+    await user.clear(field);
+    await user.type(field, 'Ada@Example.test{Enter}');
+    const header = screen.getByRole('banner');
+    expect(await within(header).findByRole('link', { name: 'Sign in' })).toBeVisible();
+    expect(api.deleteAccount).toHaveBeenCalledWith('Ada@Example.test');
+  });
+
+  it('keeps the account and says why when the server refuses', async () => {
+    const user = userEvent.setup();
+    const { api } = await renderApp('/', { ...SIGNED_OUT, user: ADA });
+    api.deleteAccount.mockRejectedValueOnce(new AccountApiError(0, 'network'));
+    await user.click(await screen.findByRole('button', { name: 'Account: Ada Lovelace' }));
+    await user.click(screen.getByRole('button', { name: 'Delete account…' }));
+    await user.type(screen.getByLabelText('Type your email to confirm'), 'ada@example.test');
+    await user.click(screen.getByRole('button', { name: 'Delete account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Can’t reach the sync server.');
+    expect(screen.getByRole('button', { name: 'Account: Ada Lovelace' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Delete account…' })).toBeVisible();
   });
 });

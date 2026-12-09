@@ -51,6 +51,8 @@ const EmailBody = z.object({ email: Email });
 const TokenBody = z.object({ token: LinkToken });
 const ResetBody = z.object({ token: LinkToken, password: Password });
 const PublishBody = z.object({ id: z.string().refine(isValidId) });
+/** Deleting an account needs its address typed again, so a stray request can't do it (D63). */
+const DeleteAccountBody = z.object({ confirmEmail: Email });
 const ShareBody = z.object({
   permission: z.enum(['view', 'edit']),
   expiresInDays: z
@@ -115,6 +117,11 @@ export interface AuthRoutesOptions {
   trustProxy: boolean;
   /** Called after a share link is revoked, so the server can close the connections it opened. */
   onShareRevoked?: (workspaceId: string, shareId: string) => void;
+  /**
+   * Called after an account is deleted, with the workspaces it owned, so the server can close
+   * their connections and delete their documents (D63). Must not throw.
+   */
+  onAccountDeleted?: (userId: string, workspaceIds: readonly string[]) => Promise<void>;
   now?: () => number;
 }
 
@@ -264,6 +271,27 @@ export function createAuthRoutes(options: AuthRoutesOptions) {
       async ({ request, response, cors }) => {
         const token = sessionToken(request);
         if (token !== null) await service.signOut(token);
+        response.writeHead(204, {
+          ...cors,
+          'cache-control': 'no-store',
+          'set-cookie': clearSession(),
+        });
+        response.end();
+      },
+    ],
+    [
+      'POST /auth/delete-account',
+      async ({ request, response, cors }) => {
+        const user = await requireUser(request);
+        const { confirmEmail } = await body(request, DeleteAccountBody);
+        if (confirmEmail !== user.email) throw new HttpError(400, 'email_mismatch');
+        const deleted = await service.deleteAccount(user.id);
+        if (deleted === null) throw new HttpError(401, 'signed_out');
+        logger.info(
+          { userId: user.id, workspaces: deleted.workspaceIds.length },
+          'account deleted',
+        );
+        await options.onAccountDeleted?.(user.id, deleted.workspaceIds);
         response.writeHead(204, {
           ...cors,
           'cache-control': 'no-store',

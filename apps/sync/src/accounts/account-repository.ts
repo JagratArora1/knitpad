@@ -280,6 +280,27 @@ export function accountRepository(sql: SqlExecutor) {
       return true;
     },
 
+    /** Ids of the workspaces a user owns. */
+    async ownedWorkspaces(userId: string): Promise<string[]> {
+      const rows = await sql.all<{ id: string }>(
+        'SELECT id FROM workspaces WHERE owner_id = ? ORDER BY id',
+        [userId],
+      );
+      return rows.map((row) => row.id);
+    },
+
+    /**
+     * Deletes a user and every row of theirs (D63): the workspaces they own, with every membership
+     * and share link in them; then the user, whose sessions, Google links, password resets,
+     * memberships elsewhere and share links go by cascade; and sign-ups waiting under their address.
+     * Call inside a transaction.
+     */
+    async deleteUser(user: { id: string; email: string }): Promise<void> {
+      await sql.run('DELETE FROM workspaces WHERE owner_id = ?', [user.id]);
+      await sql.run('DELETE FROM pending_signups WHERE email = ?', [user.email]);
+      await sql.run('DELETE FROM users WHERE id = ?', [user.id]);
+    },
+
     /** The user's role in a workspace, or null if they aren't a member. */
     async roleIn(workspaceId: string, userId: string): Promise<Role | null> {
       const rows = await sql.all<{ role: string }>(

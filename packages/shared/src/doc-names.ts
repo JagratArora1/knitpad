@@ -60,3 +60,14 @@ export function parseDocName(raw: string): DocName | null {
   if (!isValidId(workspaceId) || !isValidId(docId) || !isDocKind(kind)) return null;
   return { workspaceId, kind, docId };
 }
+
+/**
+ * The start every document name of a workspace shares (`ws/<workspaceId>/`), for finding or
+ * deleting all of them. Throws on an invalid id, like `formatDocName`.
+ */
+export function workspaceDocPrefix(workspaceId: string): string {
+  if (!isValidId(workspaceId)) {
+    throw new Error(`invalid workspace id: ${JSON.stringify(workspaceId)}`);
+  }
+  return `ws/${workspaceId}/`;
+}

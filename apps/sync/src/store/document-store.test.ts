@@ -84,6 +84,33 @@ function contract(name: string, fresh: FreshDatabase): void {
       await reopened.close();
     });
 
+    it("deletes a workspace's documents and versions, and nothing of another workspace", async () => {
+      const store = await fresh()();
+      const version = { kind: 'auto' as const, label: null, createdAt: 1_000, stateHash: 'h' };
+      // Under LIKE, `ws/workspace_1/%` would also match `ws/workspace-1/`: it must stay.
+      const names = {
+        note: 'ws/workspace_1/note/note-0001',
+        board: 'ws/workspace_1/board/board-001',
+        near: 'ws/workspace-1/note/note-0001',
+        other: 'ws/workspace-02/note/note-0001',
+      };
+      for (const name of Object.values(names)) {
+        await store.store(name, new Uint8Array([1]));
+        await store.saveVersion(name, { ...version, id: 'version-a' }, new Uint8Array([2]));
+      }
+      await store.deleteWorkspace('workspace_1');
+      await store.deleteWorkspace('workspace-99');
+      expect(await store.fetch(names.note)).toBeNull();
+      expect(await store.fetch(names.board)).toBeNull();
+      expect(await store.listVersions(names.note)).toEqual([]);
+      expect(await store.fetchVersion(names.board, 'version-a')).toBeNull();
+      expect(await store.fetch(names.near)).toEqual(new Uint8Array([1]));
+      expect(await store.fetch(names.other)).toEqual(new Uint8Array([1]));
+      expect(await store.listVersions(names.near)).toHaveLength(1);
+      await expect(store.deleteWorkspace('../bad')).rejects.toThrow(/invalid workspace id/);
+      await store.close();
+    });
+
     it('can be closed twice', async () => {
       const store = await fresh()();
       await store.close();

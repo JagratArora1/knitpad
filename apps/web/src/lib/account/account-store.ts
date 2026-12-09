@@ -33,6 +33,11 @@ export interface AccountStore {
   readonly resetPassword: (token: string, password: string) => Promise<void>;
   /** Ends the session on the server, then here. Throws (and changes nothing) if offline. */
   readonly signOut: () => Promise<void>;
+  /**
+   * Deletes the account and the workspaces it owns on the server (D63), then signs out here.
+   * Throws, and changes nothing here, if the server refuses or can't be reached.
+   */
+  readonly deleteAccount: (confirmEmail: string) => Promise<void>;
   /** "Publish this local workspace": the server records it with this account as owner. */
   readonly publishWorkspace: (workspaceId: string) => Promise<void>;
   readonly googleStartUrl: (next: string) => string;
@@ -164,6 +169,11 @@ export function createAccountStore(options: {
       // Only the server can end the session (the cookie is HttpOnly), so a sign-out that can't
       // reach it fails and changes nothing here; otherwise the next refresh would sign back in.
       await api.signOut();
+      token = null;
+      signedOut();
+    },
+    deleteAccount: async (confirmEmail) => {
+      await api.deleteAccount(confirmEmail);
       token = null;
       signedOut();
     },

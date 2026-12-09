@@ -20,6 +20,8 @@ export interface DocumentStore {
   fetchVersion(name: string, id: string): Promise<Uint8Array | null>;
   /** Deletes versions of a document (retention). Unknown ids are ignored. */
   deleteVersions(name: string, ids: readonly string[]): Promise<void>;
+  /** Deletes every document of a workspace and all their versions (account deletion, D63). */
+  deleteWorkspace(workspaceId: string): Promise<void>;
   /** Releases the connection or file. Called once, after the server has flushed its last stores. */
   close(): Promise<void>;
 }

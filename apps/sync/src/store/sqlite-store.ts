@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { VersionKind } from '@knitpad/shared';
+import { workspaceDocPrefix, type VersionKind } from '@knitpad/shared';
 import type { DocumentStore } from './document-store.ts';
 
 interface VersionRow {
@@ -46,6 +46,11 @@ export function createSqliteStore(path: string): DocumentStore {
   );
   const selectVersionState = db.prepare('SELECT state FROM versions WHERE doc_name = ? AND id = ?');
   const deleteVersion = db.prepare('DELETE FROM versions WHERE doc_name = ? AND id = ?');
+  // A prefix compare, not LIKE: ids may contain `_`, which LIKE treats as a wildcard.
+  const deleteDocuments = db.prepare('DELETE FROM documents WHERE substr(name, 1, ?) = ?');
+  const deleteDocumentVersions = db.prepare(
+    'DELETE FROM versions WHERE substr(doc_name, 1, ?) = ?',
+  );
   const select = db.prepare('SELECT state FROM documents WHERE name = ?');
   const upsert = db.prepare(`
     INSERT INTO documents (name, state, updated_at) VALUES (?, ?, ?)
@@ -93,6 +98,21 @@ export function createSqliteStore(path: string): DocumentStore {
     deleteVersions(name, ids) {
       for (const id of ids) deleteVersion.run(name, id);
       return Promise.resolve();
+    },
+    deleteWorkspace(workspaceId) {
+      // Inside then(), so a bad id rejects like the Postgres store instead of throwing.
+      return Promise.resolve().then(() => {
+        const prefix = workspaceDocPrefix(workspaceId);
+        db.exec('BEGIN');
+        try {
+          deleteDocumentVersions.run(prefix.length, prefix);
+          deleteDocuments.run(prefix.length, prefix);
+          db.exec('COMMIT');
+        } catch (error) {
+          db.exec('ROLLBACK');
+          throw error;
+        }
+      });
     },
     close() {
       if (!closed) {

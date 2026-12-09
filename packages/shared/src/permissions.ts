@@ -50,3 +50,9 @@ export function roleForShareLink(permission: SharePermission): Role {
  * came through was revoked (D50). The client then stops syncing that workspace.
  */
 export const SHARE_REVOKED_REASON = 'share link revoked';
+
+/**
+ * The reason the sync server gives when it closes document connections because the workspace, or
+ * the account that owned it, was deleted (D63). The client treats it like a revoked share link.
+ */
+export const ACCESS_ENDED_REASON = 'access ended';

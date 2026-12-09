@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDocName, parseDocName } from './doc-names.ts';
+import { formatDocName, parseDocName, workspaceDocPrefix } from './doc-names.ts';
 
 describe('document names', () => {
   it('round-trips a valid name', () => {
@@ -26,5 +26,25 @@ describe('document names', () => {
     expect(() =>
       formatDocName({ workspaceId: '../etc', kind: 'board', docId: 'doc-1a2b3c4d' }),
     ).toThrow(/invalid workspace id/);
+  });
+});
+
+describe('workspaceDocPrefix', () => {
+  it('is the start of every document name in the workspace, and of no other', () => {
+    const prefix = workspaceDocPrefix('workspace-01');
+    expect(prefix).toBe('ws/workspace-01/');
+    expect(
+      formatDocName({ workspaceId: 'workspace-01', kind: 'note', docId: 'note-0001' }),
+    ).toMatch(new RegExp(`^${prefix}`));
+    expect(
+      formatDocName({ workspaceId: 'workspace-010', kind: 'note', docId: 'note-0001' }).startsWith(
+        prefix,
+      ),
+    ).toBe(false);
+  });
+
+  it('throws on an invalid id', () => {
+    expect(() => workspaceDocPrefix('bad/id')).toThrow(/invalid workspace id/);
+    expect(() => workspaceDocPrefix('')).toThrow(/invalid workspace id/);
   });
 });

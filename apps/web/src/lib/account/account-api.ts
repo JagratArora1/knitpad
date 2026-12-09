@@ -141,6 +141,10 @@ export function createAccountApi(
     signOut: async (): Promise<void> => {
       await request('POST', '/auth/sign-out');
     },
+    /** Deletes the signed-in account (D63); the server checks `confirmEmail` is its address. */
+    deleteAccount: async (confirmEmail: string): Promise<void> => {
+      await request('POST', '/auth/delete-account', { confirmEmail });
+    },
     requestPasswordReset: async (email: string): Promise<void> => {
       await request('POST', '/auth/password-reset/request', { email });
     },

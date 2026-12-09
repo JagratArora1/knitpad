@@ -1,5 +1,5 @@
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
-import { parseDocName, SHARE_REVOKED_REASON } from '@knitpad/shared';
+import { ACCESS_ENDED_REASON, parseDocName, SHARE_REVOKED_REASON } from '@knitpad/shared';
 import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
 import type { SyncAccess } from './sync-access.ts';
@@ -47,7 +47,10 @@ export interface ProviderOptions {
   token: () => Promise<string>;
   /** Called whenever the provider's unsynced-change count changes. */
   onUnsyncedChanges: () => void;
-  /** The server refused the connection, or closed it because its share link was revoked (D50). */
+  /**
+   * The server refused the connection, or closed it because its share link was revoked (D50) or
+   * its workspace was deleted (D63).
+   */
   onDenied: () => void;
   /** A stateless message from the server for this doc (M5, D54). */
   onStateless: (payload: string) => void;
@@ -270,7 +273,10 @@ function hocuspocusProvider(
     onUnsyncedChanges: options.onUnsyncedChanges,
     onAuthenticationFailed: () => options.onDenied(),
     onClose: ({ event }) => {
-      if (event.reason === SHARE_REVOKED_REASON) options.onDenied();
+      // A revoked link (D50), or a workspace deleted with its owner's account (D63).
+      if (event.reason === SHARE_REVOKED_REASON || event.reason === ACCESS_ENDED_REASON) {
+        options.onDenied();
+      }
     },
     onStateless: ({ payload }) => options.onStateless(payload),
   });

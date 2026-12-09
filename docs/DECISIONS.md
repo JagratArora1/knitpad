@@ -1496,3 +1496,53 @@ revoked`; other members' connections are untouched.
   `connect-src` adds the host's `https:` (account API) and `wss:` (sync) origins. Production picks
   them up at the first deploy after this change, which waits until the certificate is issued.
 - **No new dependencies** in the repo (flyctl is a tool on this PC, like the Vercel CLI).
+
+## D63. Deleting an account: in the app, confirmed by typing the address, documents deleted after they leave memory
+
+- **Date:** 2026-12-09
+- **Context:** PLAN M8, account deletion (D52 promised a delete button once sync was live). The
+  account tables cascade from `users`, except `workspaces.owner_id`. Documents and versions live in
+  the document store, keyed by name, not in the account tables. Hocuspocus keeps open documents in
+  memory and stores them again when their last connection closes.
+- **Decision:**
+  - **Route:** `POST /auth/delete-account` with `{ confirmEmail }`. It needs a session and an
+    allowed Origin, like every POST (D48). The typed address must match the account's (after
+    trimming and lower-casing), so a stray request, or a session left open on a shared computer,
+    can't delete by one click. No password is asked: Google accounts have none.
+  - **Rows, in one transaction:**
+    - the workspaces the user owns (their memberships and share links cascade);
+    - sign-ups waiting under the address;
+    - the user (sessions, Google links, password resets, memberships elsewhere and links the user
+      made cascade).
+  - **Documents:** a new `DocumentStore.deleteWorkspace(id)` deletes every document and version
+    named `ws/<id>/…`. It uses a prefix compare (`substr` in SQLite, `starts_with` in Postgres),
+    not LIKE, because ids may contain `_`.
+  - **Order on the server:**
+    1. The workspaces go into a `deleting` set. A store for one of their documents is then dropped.
+    2. Every connection to those documents closes, and so do the account's own connections
+       elsewhere. They close with code 4403 and the new reason `ACCESS_ENDED_REASON`; the client
+       treats it like a revoked link (D50) and stops syncing.
+    3. The server waits, at most 5 s, until none of those documents is still loaded, and for stores
+       already running.
+    4. It deletes the rows.
+    5. It takes the ids out of the set, so a workspace published again later under the same id
+       stores normally. If a document is still loaded after 5 s, its id stays in the set until the
+       server restarts, rather than writing its rows back.
+  - **The client:** after deleting, the account store signs out here. A checkbox in the confirmation
+    also clears this browser (the existing "clear this device"); otherwise local notes stay, which is
+    what local-first means. People the workspaces were shared with keep their local copies and stop
+    syncing.
+  - **`/privacy`:** names Fly.io as the sync server's host, describes the button, keeps the contact
+    form for people who can't sign in, and says Neon's restore history keeps deleted data for its
+    short window.
+- **Alternatives:**
+  - _Delete rows first, then close connections:_ an open document would store itself again when its
+    last connection closed and bring the rows back.
+  - _Soft delete with a purge job:_ more states to test, and nothing in knitpad needs an undo for a
+    deletion the person confirmed by typing.
+  - _Asking for the password:_ not possible for Google-only accounts, and the session already proves
+    who it is.
+- **Consequences:** sync-server code changed, so the Fly app is redeployed by hand after merging
+  (D62). The test (`delete-account.test.ts`) runs a real server: it deletes an account while a guest
+  is connected, checks the rows, documents and versions are gone and another account's are not,
+  then publishes the same workspace id again and checks it stores.

@@ -19,6 +19,8 @@ export function accountErrorMessage(error: unknown): string {
       return 'Check the details and try again.';
     case 'workspace_taken':
       return 'Another account already uses this workspace’s id, so it can’t be published.';
+    case 'email_mismatch':
+      return 'That isn’t this account’s email address.';
     case 'signed_out':
       return 'You’re signed out. Sign in again to continue.';
     default:

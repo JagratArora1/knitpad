@@ -32,6 +32,7 @@ function fakeApi(initial: SessionInfo = session()) {
     verifyEmail: vi.fn(() => Promise.resolve(ADA)),
     signIn: vi.fn(() => Promise.resolve(ADA)),
     signOut: vi.fn(() => Promise.resolve()),
+    deleteAccount: vi.fn((_confirmEmail: string) => Promise.resolve()),
     requestPasswordReset: vi.fn(() => Promise.resolve()),
     resetPassword: vi.fn(() => Promise.resolve(ADA)),
     connectToken: vi.fn(() => Promise.resolve({ token: 'jwt-1', expiresAt: 1_000_000 })),
