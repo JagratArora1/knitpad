@@ -3,11 +3,12 @@
 **Local-first collaborative notes and boards: works fully offline, and every device's edits merge
 without conflicts when it reconnects.**
 
-> Status: milestones M0 to M7 are complete (M7 apart from a manual screen-reader pass): the offline
-> editor, live collaboration, the convergence proofs, kanban boards, accounts and share links, version
-> history with per-user undo, on-device search, and the performance and accessibility work. M8 (deploy,
-> write-up, demo) is under way: the web app and the sync server are both live. See
-> [docs/PLAN.md](docs/PLAN.md).
+> Status: complete and live, apart from two manual items: a screen-reader pass with NVDA and the demo
+> video. Built: the offline editor, live collaboration, the convergence proofs, kanban boards, accounts and
+> share links, version history with per-user undo, on-device search, the performance and accessibility
+> work, and the deployment with a production smoke test. See [docs/PLAN.md](docs/PLAN.md).
+>
+> **Write-up:** [knitpad: a local-first notes app that merges offline edits](https://www.jagratarora.com/blog/knitpad-local-first).
 
 **Live:** <https://knitpad.jagratarora.com>. Notes and boards are saved in your browser and work offline
 as an installable app, with no account. Sign up to sync a workspace between devices, edit together live
@@ -229,7 +230,7 @@ Results (from `bench/results/` and the e2e suite; "not measured yet" means exact
 | **M5** ✅ | Version history, snapshots, per-user undo                                                            |
 | **M6** ✅ | On-device semantic search (WebGPU measured, WebAssembly chosen)                                      |
 | M7        | Performance (large docs, lazy loading, bundle budget) and accessibility audit: all but the NVDA pass |
-| M8        | Sync server deploy, blog post with measured numbers, demo video (web is live)                        |
+| **M8** ✅ | Deployed (Vercel, Fly.io, Neon), production smoke, account deletion, write-up; demo video to record  |
 
 Details and acceptance criteria: [docs/PLAN.md](docs/PLAN.md).
 

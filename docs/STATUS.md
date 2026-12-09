@@ -1,6 +1,6 @@
 # Status
 
-**Current milestone:** M8. Live and verified: web, sync (Fly v3), account deletion (#25, D63), production smoke passed (#26 and `m8/smoke-results`, D64). Left: blog post and portfolio card (waiting for Jagrat's go-ahead to publish), README final. M7: everything but the NVDA pass.
+**Current milestone:** M8 acceptance met (2026-12-09): live site and sync, production smoke passed, write-up and portfolio card published. Left, both manual and Jagrat's: the NVDA pass (M7 box 7) and the demo video.
 **Live:** https://knitpad.jagratarora.com (web, deployed by CI after every green push to `main`); https://knitpad-sync.jagratarora.com (sync server on Fly.io, deployed by hand, D62).
 **Workflow (D41, D47, D53, D56, D59):** a branch and pull request per planned group of tasks; codewarden reviews each PR; merged by fast-forward when CI is green.
 
@@ -9,14 +9,15 @@
 - **M7 (#21 to #23, D59 to D61):** large-note and sync fan-out numbers, lazy routes, bundle budgets, a per-socket rate limit; axe in 26 states with zero violations; `docs/A11Y.md`.
 - **M8 deploy (#24, D62):** the Dockerfile ran unchanged. One Fly machine in `iad` with auto-stop, data in Neon, secrets imported from stdin. DNS, the certificate, the Google redirect and Resend are done; Jagrat checked live sync.
 - **Account deletion (#25, D63):** `POST /auth/delete-account` (address typed again) deletes the user, owned workspaces, documents and versions after closing their connections and waiting for the documents to unload. "Delete account…" in the account menu; `/privacy` names Fly.io.
+- **Published (2026-12-09):** https://www.jagratarora.com/blog/knitpad-local-first and the portfolio card (portfolio `main` d5dbc4c, deployed to Vercel); README final.
 - **Launch (#26, D64):** `npm run test:production`; `bench-account.ts` (a confirmed throwaway account, printed once, no email); `docs/DEMO-SCRIPT.md`; README screenshot.
-- **Production smoke (`m8/smoke-results`):** passed on the live site with a bench account (Jagrat's OK): live sync, offline convergence, deletion. Deployed latency p50 356.7 ms, p95 468.5 ms (PC in India, server in Virginia).
+- **Production smoke (#27):** passed on the live site with a bench account (Jagrat's OK): live sync, offline convergence, deletion. Deployed latency p50 356.7 ms, p95 468.5 ms (PC in India, server in Virginia).
 
 ## Next task (exact)
 
-1. Merge `m8/smoke-results` (results, spec fixes, docs). No sync deploy needed (no server change).
-2. Blog post and portfolio card: committed on the portfolio repo's local `knitpad` branch, with the deployed latency. With Jagrat's go-ahead: push it, then `npx vercel@latest deploy --prod --yes` from that folder; tick PLAN M8 boxes 10 and 11.
-3. README final (status line: M8 done but the video), tick box 12. The fly machine sleeps when idle: `curl …/health` wakes it before `fly ssh`.
+1. When Jagrat has done the NVDA pass: record the findings in `docs/A11Y.md`, fix any, tick PLAN M7 box 7.
+2. When the demo video is uploaded: link it in the README (top, under Live) and in the blog post (portfolio repo `content/blog/knitpad-local-first.md`, then `npx --yes --before=2026-11-09 vercel@65.12.1 deploy --prod --yes` there).
+3. Optional, from the open issues below; none blocks the project.
 
 ## Open issues
 
@@ -33,6 +34,6 @@
 
 ## Jagrat must do or decide
 
-- M7 box 7: the NVDA pass (`docs/A11Y.md`). Record the demo video from `docs/DEMO-SCRIPT.md` once it exists.
-- Approve pushing and deploying the portfolio (blog post and card).
+- The NVDA pass: `docs/A11Y.md`, section "Screen reader: NVDA on Windows (manual)".
+- The demo video: `docs/DEMO-SCRIPT.md`; then send me the link.
 - Optional: rotate the Neon password (it was pasted in chat), then `fly secrets set DATABASE_URL=… -a knitpad-sync`. Yjs `clear` bug upstream: Jagrat's call.
