@@ -1448,3 +1448,51 @@ revoked`; other members' connections are untouched.
 - **README results table:** every row cites a file in `bench/results/` or, for axe, the spec. Rows
   still unmeasured say so. The deployed sync latency waits for M8.
 - **No new dependencies** (`@axe-core/playwright` 4.14.0 has been in e2e since M1).
+
+## D62. The sync server on Fly.io: one machine in Ashburn, Neon for data, its own name under jagratarora.com
+
+- **Date:** 2026-12-09
+- **Context:** M8 boxes 2 to 5: build and run the Dockerfile, deploy the sync server, connect the
+  web app to it, and give it a domain. Jagrat chose Fly.io and approved the deploy (2026-12-09).
+- **Host:** Fly.io app `knitpad-sync` in Jagrat's `personal` organisation (displayed as "Jagrat
+  Arora"), set up with `flyctl` 0.5.29 following Fly's agent guide (fly.io/agent-ready.md). Fly
+  runs the Docker image as is, keeps WebSockets open, and has a region next to the database.
+  Railway was the alternative in D19; nothing here needed it.
+- **Costs, as Fly's guide stated them on 2026-12-09:** sign-up is free, with $1 of starter
+  credit for up to 7 days and no card. Without a card, every machine stops 5 minutes after it
+  starts (it restarts on the next request) and an organisation may have at most 3 machines. With
+  a card, the free plan includes $5 of usage a month and the 5-minute stop goes away. A demo that
+  must stay up needs the card. This machine's price wasn't measured; Fly's dashboard shows usage.
+- **Image:** `apps/sync/Dockerfile` from M0 built and ran unchanged. A local run in production
+  mode answered `/health`. `fly deploy --local-only` builds on this PC's Docker, so no remote
+  builder machine counts against the limit.
+- **One machine, `iad`:** Ashburn, about as close to Neon's AWS us-east-2 (Ohio) as Chicago, and
+  Fly's largest region. Exactly one machine (`--ha=false`). Hocuspocus keeps open documents,
+  presence and the rate-limit buckets (D60) in memory, so two machines would split the people on
+  one document between two servers. Several machines would need a shared pub/sub (Hocuspocus's
+  Redis extension), which a portfolio demo doesn't need.
+- **Auto-stop:** `auto_stop_machines = "stop"` with no minimum. The machine stops when no one is
+  connected and starts on the next request. Fly counts an open WebSocket as a connection, so a
+  session in progress keeps it running. The first connect after idle waits for the machine to start
+  and for Neon to wake (D30). Clients already retry, so this costs a slower first sync. Shutdown
+  uses SIGTERM with 30 s grace: `index.ts` flushes pending document stores before exiting.
+- **Configuration:** non-secret settings are in `fly.toml` `[env]`:
+  - production mode, Postgres storage, Resend mail from `mail.jagratarora.com`;
+  - `SYNC_PUBLIC_URL`, `APP_URL` and `ALLOWED_ORIGINS` for `knitpad.jagratarora.com`;
+  - `TRUST_PROXY=true`, because Fly's proxy appends the client to X-Forwarded-For.
+
+  Secrets were imported through `fly secrets import` from stdin, never written to a file:
+  - `DATABASE_URL`, the Neon pooler URL; its `channel_binding` parameter is dropped by the store,
+    D31;
+  - `JWT_SECRET`, newly generated rather than the development one;
+  - `RESEND_API_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+- **Domain:** `knitpad-sync.jagratarora.com`, a first-level name under the web app's site. The
+  session cookie is SameSite=Lax (D48), so the two must be the same site; `*.fly.dev` wouldn't be.
+  Fly issues the certificate once Cloudflare has the A and AAAA records. They must be DNS only
+  (not proxied), so Fly can validate and the WebSocket goes straight to Fly.
+- **The web app:** `VITE_SYNC_URL=wss://knitpad-sync.jagratarora.com` is set in Vercel for
+  production only, so previews stay local-only (their origin isn't allowed). The CSP's
+  `connect-src` adds the host's `https:` (account API) and `wss:` (sync) origins. Production picks
+  them up at the first deploy after this change, which waits until the certificate is issued.
+- **No new dependencies** in the repo (flyctl is a tool on this PC, like the Vercel CLI).

@@ -437,10 +437,10 @@ Search top-k: D57. axe: 0 violations in 26 states, light and dark, in CI (D61, d
 
 The two apps deploy to different hosts because they have different shapes ([D19](DECISIONS.md)).
 
-| Part                     | Host                                                       | Status                                                                                    |
-| ------------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `apps/web` (static SPA)  | Vercel Hobby, project `knitpad`, root directory `apps/web` | **Live (M0)** at <https://knitpad-snowy.vercel.app>, local-only                           |
-| `apps/sync` (Hocuspocus) | Fly.io or Railway: Docker image, volume for SQLite (M8)    | Not deployed. Vercel can't host it: it needs long-lived WebSockets and a persistent disk. |
+| Part                     | Host                                                                                                                      | Status                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/web` (static SPA)  | Vercel Hobby, project `knitpad`, root directory `apps/web`                                                                | **Live (M0)** at <https://knitpad-snowy.vercel.app>, local-only                                                                            |
+| `apps/sync` (Hocuspocus) | Fly.io app `knitpad-sync` (org `personal`, region `iad`): the Docker image, one machine; data in Neon Postgres (D30, D62) | **Live (M8)** at <https://knitpad-sync.jagratarora.com> (also <https://knitpad-sync.fly.dev>). Not Vercel: it needs long-lived WebSockets. |
 
 **Pipeline (M0).** `.github/workflows/ci.yml` runs `check` and `e2e`. Only when both pass does a deploy job
 run: `deploy-preview` for a pull request (GitHub environment `preview`, URL behind Vercel Authentication)

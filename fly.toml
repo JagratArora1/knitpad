@@ -1,0 +1,52 @@
+# The sync server on Fly.io (M8, D62). Deploy from the repo root (the image needs the workspace):
+#   fly deploy --local-only --ha=false
+# Secrets (DATABASE_URL, JWT_SECRET, RESEND_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) are set
+# with `fly secrets`, never here. The web app is on Vercel (D19).
+
+app = "knitpad-sync"
+primary_region = "iad" # Ashburn, next to Neon's AWS us-east-2 (Ohio)
+kill_signal = "SIGTERM" # index.ts flushes pending document stores, then exits
+kill_timeout = 30
+
+[build]
+  dockerfile = "apps/sync/Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  SYNC_HOST = "0.0.0.0"
+  SYNC_PORT = "8080"
+  LOG_LEVEL = "info"
+  SYNC_STORAGE = "postgres"
+  SYNC_PUBLIC_URL = "https://knitpad-sync.jagratarora.com"
+  APP_URL = "https://knitpad.jagratarora.com"
+  ALLOWED_ORIGINS = "https://knitpad.jagratarora.com"
+  MAIL_TRANSPORT = "resend"
+  MAIL_FROM = "knitpad <no-reply@mail.jagratarora.com>"
+  # Fly's proxy appends the client's address to X-Forwarded-For (rate limits, http.ts).
+  TRUST_PROXY = "true"
+
+# Exactly one machine: open documents, presence and the rate limits live in memory (D60), so a
+# second machine would split the people on one document between two servers.
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Stops when no one is connected (a WebSocket counts) and starts on the next request.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 1000
+    hard_limit = 2000
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

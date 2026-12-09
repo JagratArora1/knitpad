@@ -1,6 +1,6 @@
-# Sync server image for Fly.io / Railway (milestone M8).
-# UNTESTED in M0: Docker is not installed on the dev machine. Build and run it
-# in M8 before relying on it (docs/PLAN.md, M8).
+# Sync server image (M0 draft; built, run and deployed to Fly.io in M8, D62).
+# fly.toml at the repo root deploys it; production stores everything in Neon Postgres (D30), so
+# the SQLite path below only matters for a local run without SYNC_STORAGE=postgres.
 #
 # Build from the repo root so the workspace lockfile and packages/shared are in context:
 #   docker build -f apps/sync/Dockerfile -t knitpad-sync .

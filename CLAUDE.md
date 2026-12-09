@@ -99,8 +99,14 @@ ESLint is slow on this machine (typed rules over the whole repo): allow a few mi
 ## Deployment
 
 Only `apps/web` runs on Vercel (project `knitpad`, scope `jagrat-aroras-projects`, root directory `apps/web`):
-<https://knitpad.jagratarora.com> (also <https://knitpad-snowy.vercel.app>). `apps/sync` can't run on Vercel (WebSockets, SQLite on disk); it goes to
-Fly.io or Railway in M8. Design and reasons: ARCHITECTURE.md, Deployment, and D19.
+<https://knitpad.jagratarora.com> (also <https://knitpad-snowy.vercel.app>). `apps/sync` can't run on Vercel (WebSockets); it runs on
+Fly.io (app `knitpad-sync`, org `personal`, <https://knitpad-sync.jagratarora.com>, D62), data in Neon Postgres (D30).
+Design and reasons: ARCHITECTURE.md, Deployment, D19 and D62.
+
+- **Sync server deploy (manual, needs Jagrat's go-ahead):** from the repo root,
+  `fly deploy --local-only --ha=false` (Docker Desktop running; `fly` is `C:\Users\hp\.fly\bin\flyctl.exe`).
+  Then `curl https://knitpad-sync.jagratarora.com/health`. Secrets only with `fly secrets set` or
+  `fly secrets import` (stdin); non-secret settings in `fly.toml` `[env]`. Exactly one machine (D60, D62).
 
 - **Flow:** push to `main` → CI (`check` + `e2e`) → `deploy-production` → alias and smoke check.
   Pull request → CI → `deploy-preview` (behind Vercel Authentication). The Vercel project is not connected
@@ -117,7 +123,7 @@ Fly.io or Railway in M8. Design and reasons: ARCHITECTURE.md, Deployment, and D1
   revert the `.gitignore` lines (`.env*` would hide `.env.example`).
 - **Env vars:** `VITE_*` values are baked into the bundle at build time. Every `VITE_*` variable in
   `.env.example` is either set in Vercel (`vercel env add <NAME> <environment>`) or deliberately unset and
-  noted in ARCHITECTURE, Deployment. `VITE_SYNC_URL` stays unset (local-only) until the sync server is live.
+  noted in ARCHITECTURE, Deployment. `VITE_SYNC_URL` is `wss://knitpad-sync.jagratarora.com` for production (M8, D62); previews stay local-only.
   Server variables (`JWT_SECRET`, `SQLITE_PATH`, …) never go to Vercel.
 - **Headers:** a new origin the browser must reach (sync `wss://`, a model host) needs the CSP in
   `apps/web/vercel.json` updated in the same change; a new fixed-name public file that must not be cached

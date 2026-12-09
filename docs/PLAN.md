@@ -168,9 +168,9 @@ The web app's deployment was done early (2026-11-23, D19), so every milestone is
 server, wiring the two together, and the rest of this milestone remain.
 
 - [x] Deploy the web app as a static SPA on Vercel Hobby (project `knitpad`, https://knitpad-snowy.vercel.app), deployed by GitHub Actions only after CI passes (pull request → preview, `main` → production, then a smoke check). SPA fallback, service worker cache headers, security headers (CSP, HSTS, `Referrer-Policy`, `Permissions-Policy`, nosniff). Local-only: `VITE_SYNC_URL` unset.
-- [ ] Turn on CD: Jagrat adds the `VERCEL_TOKEN` repository secret; then check that the next push to `main` deploys and passes the smoke check, and that a pull request gets a preview.
-- [ ] Build and run `apps/sync/Dockerfile` locally (needs Docker Desktop); fix anything the untested M0 draft got wrong.
-- [ ] Deploy the sync server: Fly.io (Docker image, volume for SQLite, `/health` check) or Railway, not Vercel (it can't host WebSocket servers). Check current free allowances and costs at the time and record them in DECISIONS. Secrets via the platform, never in the repo.
+- [x] Turn on CD: Jagrat adds the `VERCEL_TOKEN` repository secret; then check that the next push to `main` deploys and passes the smoke check, and that a pull request gets a preview.
+- [x] Build and run `apps/sync/Dockerfile` locally (needs Docker Desktop); fix anything the untested M0 draft got wrong.
+- [x] Deploy the sync server: Fly.io (Docker image, volume for SQLite, `/health` check) or Railway, not Vercel (it can't host WebSocket servers). Check current free allowances and costs at the time and record them in DECISIONS. Secrets via the platform, never in the repo.
 - [ ] Connect the web app to the sync server in production: set `VITE_SYNC_URL=wss://<sync host>` for production in Vercel, add that origin to the CSP `connect-src` in `apps/web/vercel.json`, add the web origin to the server's `ALLOWED_ORIGINS`, then redeploy and check live sync.
 - [ ] Optional: custom domains for the web app and the sync server; update `PRODUCTION_URL` in `ci.yml`, `ALLOWED_ORIGINS`, the README and STATUS. (Web app done 2026-12-01: https://knitpad.jagratarora.com, Cloudflare CNAME to Vercel, D27; the sync server's domain and `ALLOWED_ORIGINS` follow in M8.)
 - [ ] Account deletion in the app (D52): a "Delete my account" action behind a confirmation that deletes the user, their sessions, memberships, share links and the workspaces they own; tests. Update `/privacy`: the deletion section, and name the sync server's host.

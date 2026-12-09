@@ -64,6 +64,13 @@ Run `cp .env.example .env`; the defaults work for local development.
 1. As admin, run `wsl --install --no-distribution`, then restart.
 2. Install Docker Desktop (the original machine used 4.98.0), open it once and accept the terms. Check it with `docker run --rm hello-world`.
 
+## 5a. Fly.io (the sync server, M8, D62)
+
+1. In PowerShell: `iwr https://fly.io/install.ps1 -useb | iex` (installs `flyctl` to `%USERPROFILE%\.fly\bin`).
+2. `fly auth login` and approve in the browser (Jagrat's account; the app `knitpad-sync` is in the `personal` organisation).
+3. The app's secrets live on Fly (`fly secrets list -a knitpad-sync` shows names only); nothing to copy to a new machine.
+4. Deploy from the repo root with Docker Desktop running: `fly deploy --local-only --ha=false`.
+
 ## 6. Manual Vercel deploys (optional)
 
 CI deploys after every green push to `main`. A manual deploy needs Jagrat's go-ahead (CLAUDE.md, Hard rule 4); the exact commands are in CLAUDE.md, "Deployment".
