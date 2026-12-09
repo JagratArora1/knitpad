@@ -1599,3 +1599,7 @@ revoked`; other members' connections are untouched.
       workspaces called "My notes". The first run had failed on the caret labels, before its
       delete step; the second run's delete step removed that leftover account and its
       workspaces.
+- **Names (2026-12-09):** `--name=<name>` sets the name a bench account shows to others (default
+  "Bench"), for the demo video. Names are letters, digits, spaces and `.'-`, 1 to 60 characters,
+  starting with a letter or digit. That refuses bidirectional overrides and markup, like the
+  sign-up form (D48).
