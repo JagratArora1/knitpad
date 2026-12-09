@@ -13,6 +13,8 @@ without conflicts when it reconnects.**
 as an installable app, with no account. Sign up to sync a workspace between devices, edit together live
 and share it by link; the sync server runs on Fly.io with its data in Neon Postgres.
 
+![A note in knitpad: the notes sidebar, the formatting toolbar and the note "Trip to Lisbon"](docs/images/note.png)
+
 ## The problem
 
 Most collaborative apps are server-authoritative: the server holds the truth, and the client is a view
@@ -178,6 +180,9 @@ What exists now (M0 to M3):
     "not applied" back from the server (read off the WebSocket), and nobody else receives the change.
   - An edit-link guest edits live; a revoked link cuts its guest off at once and won't open again.
   - A card two people move to different columns while offline ends up in one column for both.
+- **Production smoke** (M8, [D64](docs/DECISIONS.md)): `npm run test:production` checks the live
+  site and sync server through the real UI. With a throwaway account, two browsers sync live,
+  converge after offline edits, and the account then deletes itself.
 - **Security review on every pull request** by [codewarden](https://codewarden.jagratarora.com), an AI
   reviewer built by the same author.
 

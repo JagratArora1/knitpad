@@ -1546,3 +1546,42 @@ revoked`; other members' connections are untouched.
   (D62). The test (`delete-account.test.ts`) runs a real server: it deletes an account while a guest
   is connected, checks the rows, documents and versions are gone and another account's are not,
   then publishes the same workspace id again and checks it stores.
+
+## D64. The production smoke: the real UI against the live site, with a throwaway account
+
+- **Date:** 2026-12-09
+- **Context:** PLAN M8 asks for the e2e smoke and convergence specs against the deployed URLs. The
+  specs in `e2e/tests` can't run there: they use dev grant tokens and the test hook, which
+  production refuses (D32, D44), and they sign up through the dev outbox, which production doesn't
+  have.
+- **Decision:**
+  - **A separate suite:** `e2e/production/` with its own config (`playwright.production.config.ts`).
+    It starts nothing locally and uses one worker and no retries, because it measures. Run it with
+    `npm run test:production`. `KNITPAD_WEB_URL` and `KNITPAD_SYNC_URL` point it elsewhere (default:
+    the live site).
+  - **Without an account,** it checks the site's shell, the skip link and the manifest, and the
+    sync server's `/health`. `scripts/smoke-web.sh` still checks headers and routes, as after every
+    deploy.
+  - **With an account** (`KNITPAD_BENCH_EMAIL`, `KNITPAD_BENCH_PASSWORD`), through the real UI:
+    1. device A writes a note and publishes the workspace;
+    2. device B signs in and opens it;
+    3. 40 live edits from A to B are timed and written to
+       `bench/results/sync-latency-production-<date>.json`;
+    4. both devices go offline, change the same paragraph, reconnect, and must end identical;
+    5. A deletes the account in the app (D63), and B is signed out by the server.
+
+    The account is gone at the end, so a run leaves nothing behind.
+
+  - **Where the account comes from:** either signing up on the site with a real inbox, or
+    `node apps/sync/src/bench-account.ts` on the server (`fly ssh console`). The second prints a
+    confirmed account's address, under the reserved `bench.knitpad.invalid` (RFC 2606, no mail can
+    reach it), and a random password, with no email sent. Only someone with shell access to the
+    machine, who could read the database anyway, can run it. Creating an account in the production
+    database is Jagrat's call each time, not the session's.
+- **What latency means here:** the time from the runner telling browser A to insert a marker until
+  browser B's editor shows it. Both browsers run on the same PC, so each sample includes two trips
+  between the PC and the server in Virginia, plus Playwright's own round trips (a few milliseconds).
+  It is not the server's processing time; the localhost benchmarks (D38, D60) measure that.
+- **Alternatives:** running the dev-grant specs against production with DEV_AUTH turned on for a
+  while (no: production must never accept dev grants, D32); a test-only sign-up route (an
+  unauthenticated way to create accounts is a hole by definition).

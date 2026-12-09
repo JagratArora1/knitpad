@@ -76,22 +76,23 @@ On a new computer, set up the tools, logins and secrets first: see [docs/SETUP.m
 
 All from the repo root. Node 24.22.1 (`.nvmrc`), npm 12.
 
-| What                                       | Command                                                                               |
-| ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Install (clean, from lockfile)             | `npm ci`                                                                              |
-| Add a dependency                           | `npm install --before=<today minus 14 days> -w @knitpad/<pkg> <name>@<exact version>` |
-| Web dev server (http://localhost:5173)     | `npm run dev`                                                                         |
-| Sync server dev (watch, reads root `.env`) | `npm run dev:sync`                                                                    |
-| Build all                                  | `npm run build`                                                                       |
-| Unit tests (all Vitest projects)           | `npm test` (watch: `npm run test:watch`; one project: `npx vitest run --project web`) |
-| E2E tests                                  | `npm run test:e2e` (first time: `npx playwright install chromium`)                    |
-| Lint / fix                                 | `npm run lint` / `npm run lint:fix`                                                   |
-| Format / check                             | `npm run format` / `npm run format:check`                                             |
-| Typecheck                                  | `npm run typecheck`                                                                   |
-| **Full check**                             | `npm run check` (format, lint, typecheck, unit tests, build, no test hook in bundle)  |
-| Full check + e2e                           | `npm run check:all`                                                                   |
-| Start the sync server (prod mode)          | `npm run start -w @knitpad/sync` then `curl http://127.0.0.1:1234/health`             |
-| Preview the production web build           | `npm run build -w @knitpad/web && npm run preview -w @knitpad/web`                    |
+| What                                       | Command                                                                                      |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Install (clean, from lockfile)             | `npm ci`                                                                                     |
+| Add a dependency                           | `npm install --before=<today minus 14 days> -w @knitpad/<pkg> <name>@<exact version>`        |
+| Web dev server (http://localhost:5173)     | `npm run dev`                                                                                |
+| Sync server dev (watch, reads root `.env`) | `npm run dev:sync`                                                                           |
+| Build all                                  | `npm run build`                                                                              |
+| Unit tests (all Vitest projects)           | `npm test` (watch: `npm run test:watch`; one project: `npx vitest run --project web`)        |
+| E2E tests                                  | `npm run test:e2e` (first time: `npx playwright install chromium`)                           |
+| Lint / fix                                 | `npm run lint` / `npm run lint:fix`                                                          |
+| Format / check                             | `npm run format` / `npm run format:check`                                                    |
+| Typecheck                                  | `npm run typecheck`                                                                          |
+| **Full check**                             | `npm run check` (format, lint, typecheck, unit tests, build, no test hook in bundle)         |
+| Full check + e2e                           | `npm run check:all`                                                                          |
+| Production smoke (live site, D64)          | `npm run test:production` (two-device part: `KNITPAD_BENCH_EMAIL`, `KNITPAD_BENCH_PASSWORD`) |
+| Start the sync server (prod mode)          | `npm run start -w @knitpad/sync` then `curl http://127.0.0.1:1234/health`                    |
+| Preview the production web build           | `npm run build -w @knitpad/web && npm run preview -w @knitpad/web`                           |
 
 Environment: copy `.env.example` to `.env` at the repo root; both apps read it. Only `VITE_*` variables reach the browser.
 ESLint is slow on this machine (typed rules over the whole repo): allow a few minutes.

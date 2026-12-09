@@ -1,10 +1,10 @@
 # Status
 
-**Current milestone:** M8. Web and sync are live and verified by Jagrat (2026-12-09); account deletion is on `m8/account` (D63). M7: everything but the NVDA pass.
+**Current milestone:** M8. Web and sync are live and verified by Jagrat; account deletion is merged (#25, D63) and deployed (sync v2). The production smoke and demo script are on `m8/launch` (D64). M7: everything but the NVDA pass.
 **Live:** https://knitpad.jagratarora.com (web, deployed by CI after every green push to `main`); https://knitpad-sync.jagratarora.com (sync server on Fly.io, deployed by hand, D62).
 **Workflow (D41, D47, D53, D56, D59):** a branch and pull request per planned group of tasks; codewarden reviews each PR; merged by fast-forward when CI is green.
 
-## Last sessions (2026-12-08/09): M7 (#21 to #23), M8 deploy (#24), account deletion
+## Last sessions (2026-12-08/09): M7 (#21 to #23), M8 deploy (#24), account deletion (#25), launch
 
 - **M7 (#21 to #23, D59 to D61):** large-note and sync fan-out numbers, lazy routes, bundle budgets, a per-socket rate limit; axe in 26 states with zero violations; `docs/A11Y.md`.
 - **M8 deploy (#24, D62):** the Dockerfile ran unchanged. One Fly machine in `iad` with auto-stop, data in Neon, secrets imported from stdin. DNS, the certificate, the Google redirect and Resend are done; Jagrat checked live sync.
@@ -12,13 +12,14 @@
   - `POST /auth/delete-account` needs the address typed again. It deletes the user and owned workspaces with their documents and versions (`DocumentStore.deleteWorkspace`).
   - It closes their connections (`ACCESS_ENDED_REASON`) and waits until the documents unload, so nothing writes rows back.
   - The account menu has "Delete account…", with an option to clear the browser. `/privacy` names Fly.io and describes deletion.
-  - PLAN M8 boxes 5 to 7 ticked; README live lines updated.
+  - PLAN M8 boxes 5 to 7 ticked; README live lines updated. Sync server redeployed (Fly v2).
+- **Launch (`m8/launch`, D64):** `npm run test:production`, the account-free part passing on the live site; `bench-account.ts` (a confirmed throwaway account, printed once, no email); `docs/DEMO-SCRIPT.md`; README screenshot.
 
 ## Next task (exact)
 
-1. Merge `m8/account` (CI, codewarden), then redeploy the sync server: `fly deploy --local-only --ha=false`, `curl https://knitpad-sync.jagratarora.com/health`.
-2. Production smoke (PLAN M8): `scripts/smoke-web.sh` plus the Playwright smoke spec against the deployed URLs. The convergence specs need dev grants, which production refuses: run them with a bench account, or record why not.
-3. `docs/DEMO-SCRIPT.md`, the blog post and the portfolio card (ask Jagrat before deploying the portfolio), then the final README.
+1. Merge `m8/launch`, deploy the sync server (it carries `bench-account.ts`).
+2. With Jagrat's OK to create a throwaway account in production: `fly ssh console -a knitpad-sync -C "node apps/sync/src/bench-account.ts"`, then `KNITPAD_BENCH_EMAIL=… KNITPAD_BENCH_PASSWORD=… npm run test:production`. Put the latency file's p95 in the README row and the blog post; tick PLAN M8 box 8.
+3. Blog post and portfolio card: drafted on the portfolio repo's `knitpad` branch, not pushed (the repo is public). Push and deploy only with Jagrat's go-ahead.
 
 ## Open issues
 
@@ -31,10 +32,10 @@
 
 ## Last verified (2026-12-09)
 
-`npm run check` and `npm run test:e2e` on `m8/account`. Production: sign-up, publish and two-device sync, checked by Jagrat.
+`npm run check` and `npm run test:e2e` (#25). `npm run test:production` (account-free part) and `scripts/smoke-web.sh` against the live site. Fly v2 `/health` OK.
 
 ## Jagrat must do or decide
 
 - M7 box 7: the NVDA pass (`docs/A11Y.md`). Record the demo video from `docs/DEMO-SCRIPT.md` once it exists.
-- Approve deploying the portfolio site once the blog post and card are ready.
+- Approve: a throwaway account in production for the smoke run (or sign one up yourself); pushing and deploying the portfolio (blog post and card).
 - Optional: rotate the Neon password (it was pasted in chat), then `fly secrets set DATABASE_URL=… -a knitpad-sync`. Yjs `clear` bug upstream: Jagrat's call.
