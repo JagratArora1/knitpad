@@ -1,6 +1,6 @@
 # Status
 
-**Current milestone:** M8. Web and sync are live and verified by Jagrat; account deletion is merged (#25, D63) and deployed (sync v2). The production smoke and demo script are on `m8/launch` (D64). M7: everything but the NVDA pass.
+**Current milestone:** M8. Live and verified: web, sync (Fly v3), account deletion (#25, D63), production smoke passed (#26 and `m8/smoke-results`, D64). Left: blog post and portfolio card (waiting for Jagrat's go-ahead to publish), README final. M7: everything but the NVDA pass.
 **Live:** https://knitpad.jagratarora.com (web, deployed by CI after every green push to `main`); https://knitpad-sync.jagratarora.com (sync server on Fly.io, deployed by hand, D62).
 **Workflow (D41, D47, D53, D56, D59):** a branch and pull request per planned group of tasks; codewarden reviews each PR; merged by fast-forward when CI is green.
 
@@ -8,18 +8,15 @@
 
 - **M7 (#21 to #23, D59 to D61):** large-note and sync fan-out numbers, lazy routes, bundle budgets, a per-socket rate limit; axe in 26 states with zero violations; `docs/A11Y.md`.
 - **M8 deploy (#24, D62):** the Dockerfile ran unchanged. One Fly machine in `iad` with auto-stop, data in Neon, secrets imported from stdin. DNS, the certificate, the Google redirect and Resend are done; Jagrat checked live sync.
-- **Account deletion (D63):**
-  - `POST /auth/delete-account` needs the address typed again. It deletes the user and owned workspaces with their documents and versions (`DocumentStore.deleteWorkspace`).
-  - It closes their connections (`ACCESS_ENDED_REASON`) and waits until the documents unload, so nothing writes rows back.
-  - The account menu has "Delete account…", with an option to clear the browser. `/privacy` names Fly.io and describes deletion.
-  - PLAN M8 boxes 5 to 7 ticked; README live lines updated. Sync server redeployed (Fly v2).
-- **Launch (`m8/launch`, D64):** `npm run test:production`, the account-free part passing on the live site; `bench-account.ts` (a confirmed throwaway account, printed once, no email); `docs/DEMO-SCRIPT.md`; README screenshot.
+- **Account deletion (#25, D63):** `POST /auth/delete-account` (address typed again) deletes the user, owned workspaces, documents and versions after closing their connections and waiting for the documents to unload. "Delete account…" in the account menu; `/privacy` names Fly.io.
+- **Launch (#26, D64):** `npm run test:production`; `bench-account.ts` (a confirmed throwaway account, printed once, no email); `docs/DEMO-SCRIPT.md`; README screenshot.
+- **Production smoke (`m8/smoke-results`):** passed on the live site with a bench account (Jagrat's OK): live sync, offline convergence, deletion. Deployed latency p50 356.7 ms, p95 468.5 ms (PC in India, server in Virginia).
 
 ## Next task (exact)
 
-1. Merge `m8/launch`, deploy the sync server (it carries `bench-account.ts`).
-2. With Jagrat's OK to create a throwaway account in production: `fly ssh console -a knitpad-sync -C "node apps/sync/src/bench-account.ts"`, then `KNITPAD_BENCH_EMAIL=… KNITPAD_BENCH_PASSWORD=… npm run test:production`. Put the latency file's p95 in the README row and the blog post; tick PLAN M8 box 8.
-3. Blog post and portfolio card: drafted on the portfolio repo's `knitpad` branch, not pushed (the repo is public). Push and deploy only with Jagrat's go-ahead.
+1. Merge `m8/smoke-results` (results, spec fixes, docs). No sync deploy needed (no server change).
+2. Blog post and portfolio card: committed on the portfolio repo's local `knitpad` branch, with the deployed latency. With Jagrat's go-ahead: push it, then `npx vercel@latest deploy --prod --yes` from that folder; tick PLAN M8 boxes 10 and 11.
+3. README final (status line: M8 done but the video), tick box 12. The fly machine sleeps when idle: `curl …/health` wakes it before `fly ssh`.
 
 ## Open issues
 
@@ -32,10 +29,10 @@
 
 ## Last verified (2026-12-09)
 
-`npm run check` and `npm run test:e2e` (#25). `npm run test:production` (account-free part) and `scripts/smoke-web.sh` against the live site. Fly v2 `/health` OK.
+`npm run check` (#26). `npm run test:production` with a bench account: 2 of 2 passed on the live site. `scripts/smoke-web.sh` OK. Fly v3 `/health` OK.
 
 ## Jagrat must do or decide
 
 - M7 box 7: the NVDA pass (`docs/A11Y.md`). Record the demo video from `docs/DEMO-SCRIPT.md` once it exists.
-- Approve: a throwaway account in production for the smoke run (or sign one up yourself); pushing and deploying the portfolio (blog post and card).
+- Approve pushing and deploying the portfolio (blog post and card).
 - Optional: rotate the Neon password (it was pasted in chat), then `fly secrets set DATABASE_URL=… -a knitpad-sync`. Yjs `clear` bug upstream: Jagrat's call.

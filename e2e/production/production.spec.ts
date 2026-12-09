@@ -17,6 +17,18 @@ const SAMPLES = 40;
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Note content' });
 const pill = (page: Page) => page.getByRole('status').filter({ hasText: /synced|Online|Offline/ });
 
+/**
+ * The note's text without other people's carets: each editor draws the other device's caret, with
+ * its name, inside the text (`.kp-caret`), so raw text never matches between two devices.
+ */
+const noteText = (page: Page) =>
+  page.evaluate(() => {
+    const content = document.querySelector('[aria-label="Note content"]')?.cloneNode(true);
+    if (!(content instanceof HTMLElement)) return null;
+    for (const caret of content.querySelectorAll('.kp-caret')) caret.remove();
+    return content.textContent;
+  });
+
 function percentile(sorted: number[], p: number): number {
   const index = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
   return sorted[Math.max(0, index)] ?? Number.NaN;
@@ -68,14 +80,11 @@ test('two devices sync live and converge after offline edits, then the account i
   await expect(a.getByText('Synced to your account')).toBeVisible();
   await expect(pill(a)).toHaveText(/All changes synced/, { timeout: 30_000 });
 
-  // Device B signs in and opens the same note from the server.
+  // Device B signs in and opens the same note, which it can only get from the server. By its URL:
+  // an account left over from an earlier run can own several workspaces called "My notes".
+  const noteUrl = a.url();
   const b = await signedIn(browser);
-  const synced = b.getByRole('region', { name: 'Your synced workspaces' });
-  await synced.getByRole('link', { name: 'My notes', exact: true }).click();
-  await b
-    .getByRole('navigation', { name: 'Notes' })
-    .getByRole('link', { name: 'Production smoke' })
-    .click();
+  await b.goto(noteUrl);
   await expect(editor(b)).toContainText('Written on device A.', { timeout: 30_000 });
 
   // Live latency, A to B through the server: from the runner's clock, so each sample includes
@@ -109,7 +118,7 @@ test('two devices sync live and converge after offline edits, then the account i
   await expect
     .poll(
       async () => {
-        const [left, right] = [await editor(a).textContent(), await editor(b).textContent()];
+        const [left, right] = [await noteText(a), await noteText(b)];
         return left === right && left?.includes('A offline.') && left.includes('B offline.');
       },
       { timeout: 60_000 },

@@ -1,0 +1,26 @@
+{
+  "benchmark": "sync-latency-production",
+  "date": "2026-12-09T10:07:55.351Z",
+  "what": "Browser A types a short marker; time until browser B shows it, via the deployed server",
+  "web": "https://knitpad.jagratarora.com",
+  "sync": "https://knitpad-sync.jagratarora.com",
+  "server": "Fly.io, one shared-cpu-1x machine (256 MB) in iad (Ashburn, Virginia)",
+  "samples": [
+    376.9, 375.5, 378.5, 370.8, 387.3, 313.4, 368.1, 395.9, 442.8, 726.1, 313.5, 311.7, 313.4,
+    321.8, 378.2, 323.1, 301.8, 345.5, 382.9, 323.1, 302.9, 393.8, 379.9, 315.8, 316.7, 390.7, 317,
+    321.4, 377.2, 369.6, 369.5, 297.3, 309.2, 318.1, 354.3, 496.4, 356.7, 392.1, 328.3, 468.5
+  ],
+  "ms": {
+    "p50": 356.7,
+    "p95": 468.5,
+    "min": 297.3,
+    "max": 726.1
+  },
+  "machine": {
+    "os": "win32 10.0.26300",
+    "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz",
+    "cores": 8,
+    "memoryGb": 16,
+    "browser": "Chromium 158.0.8127.18"
+  }
+}

@@ -151,7 +151,7 @@ What exists now (M0 to M3):
     machine.
   - Search over 10,000 chunks, embedding the query included: p50 70 ms, p95 93 ms, on a laptop
     i5 in Edge ([D57](docs/DECISIONS.md)).
-  - Real-network numbers come with deployment (M7, M8).
+  - On the live deployment, browser to browser: see the results table below (D64).
 - **On-device search** (M6, [D56](docs/DECISIONS.md) to [D58](docs/DECISIONS.md)): a small embedding
   model runs in a Web Worker on WebAssembly; only changed blocks are embedded again. A Playwright
   test searches, opens the result at its block, searches again offline, and fails if any request
@@ -207,15 +207,15 @@ What exists now (M0 to M3):
 
 Results (from `bench/results/` and the e2e suite; "not measured yet" means exactly that):
 
-| Metric                                        | Result                                                                                                                                 |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 10k-block doc, open to editable (median, p95) | 2.56 s, 2.85 s: misses the 1.5 s target ([result](bench/results/large-note-local-2026-12-08.json), D59)                                |
-| 10k-block doc, keystroke to paint p95         | 134.7 ms: misses the 50 ms target (same file); a 1k-block doc: 23.3 ms                                                                 |
-| Remote edit latency p95, localhost            | 5.1 ms with 2 clients; 88.9 ms with 50 clients all editing at once ([result](bench/results/sync-fanout-local-2026-12-08.json), D60)    |
-| Remote edit latency p95, deployed             | not measured yet (M8)                                                                                                                  |
-| Semantic search over 10k chunks, p95          | 93.3 ms including the query embedding; the top-10 scan alone 33.8 ms ([result](bench/results/search-top-k-local-2026-12-08.json), D57) |
-| Initial JS (gzip)                             | 180.7 kB, budget 200 kB, enforced in CI ([result](bench/results/bundle-size-2026-12-08.json))                                          |
-| axe violations                                | 0 in 26 states, light and dark, enforced in CI ([spec](e2e/tests/a11y.spec.ts), D61)                                                   |
+| Metric                                        | Result                                                                                                                                                                                   |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 10k-block doc, open to editable (median, p95) | 2.56 s, 2.85 s: misses the 1.5 s target ([result](bench/results/large-note-local-2026-12-08.json), D59)                                                                                  |
+| 10k-block doc, keystroke to paint p95         | 134.7 ms: misses the 50 ms target (same file); a 1k-block doc: 23.3 ms                                                                                                                   |
+| Remote edit latency p95, localhost            | 5.1 ms with 2 clients; 88.9 ms with 50 clients all editing at once ([result](bench/results/sync-fanout-local-2026-12-08.json), D60)                                                      |
+| Remote edit latency p95, deployed             | 468.5 ms (p50 356.7 ms), browser to browser through the server in Virginia from a PC in India, so mostly distance ([result](bench/results/sync-latency-production-2026-12-09.json), D64) |
+| Semantic search over 10k chunks, p95          | 93.3 ms including the query embedding; the top-10 scan alone 33.8 ms ([result](bench/results/search-top-k-local-2026-12-08.json), D57)                                                   |
+| Initial JS (gzip)                             | 180.7 kB, budget 200 kB, enforced in CI ([result](bench/results/bundle-size-2026-12-08.json))                                                                                            |
+| axe violations                                | 0 in 26 states, light and dark, enforced in CI ([spec](e2e/tests/a11y.spec.ts), D61)                                                                                                     |
 
 ## Roadmap
 

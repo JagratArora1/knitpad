@@ -1585,3 +1585,17 @@ revoked`; other members' connections are untouched.
 - **Alternatives:** running the dev-grant specs against production with DEV_AUTH turned on for a
   while (no: production must never accept dev grants, D32); a test-only sign-up route (an
   unauthenticated way to create accounts is a hole by definition).
+- **First run (2026-12-09):** Jagrat approved a bench account; it was created with the CLI and used.
+  - The two-device test passed against the live site: publish, live sync, convergence after
+    offline edits, account deletion, and the other device signed out.
+  - Latency, 40 edits: p50 356.7 ms, p95 468.5 ms (min 297.3, max 726.1). Both browsers ran on
+    Jagrat's PC in India (i5-10310U, Chromium 158), and the server is in Virginia, so each sample
+    crosses that distance twice. The number is mostly distance; a server nearer the users would
+    cut it.
+  - Two fixes to the spec came out of the run:
+    - Each editor draws the other device's caret, with its name, inside the text. The convergence
+      check therefore compares the text with `.kp-caret` removed.
+    - B opens A's note by its URL, because an account left by a failed run can own several
+      workspaces called "My notes". The first run had failed on the caret labels, before its
+      delete step; the second run's delete step removed that leftover account and its
+      workspaces.
