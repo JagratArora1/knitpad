@@ -1653,3 +1653,33 @@ revoked`; other members' connections are untouched.
 - **CI stays safe for forks:** the workflow runs on `pull_request`, not `pull_request_target`, so a
   fork's pull request gets no secrets; the preview deploy skips without `VERCEL_TOKEN`.
 - **Still private:** the Fly and Vercel secrets, `.env`, and the production database.
+
+## D67. The NVDA pass: NVDA itself, driven by Guidepup, on the live site
+
+- **Date:** 2026-12-10
+- **Decision:** the screen-reader item of the accessibility checklist (PLAN M7, `docs/A11Y.md`) is
+  checked by NVDA itself, automated with Guidepup, in `e2e/nvda/nvda.spec.ts` (`npm run
+test:nvda`). The run is by hand and Windows only: NVDA takes over the keyboard and the speakers.
+  - NVDA 2026.3 in Guidepup's portable build (0.2.1-2026.3, pinned by SHA-256 in Guidepup's
+    manifest), installed with `npx @guidepup/setup@0.29.3 install nvda`; default settings.
+  - Guidepup records what NVDA says around each action. Structure (landmarks, lists, regions) is
+    checked through what NVDA announces when focus enters it, as it does for a keyboard user;
+    NVDA's browse keys are used for what can't be focused (headings, the view-only notice), and
+    keys that NVDA must read (line by line in the editor) are pressed through NVDA.
+  - Everything NVDA said is written to `bench/results/nvda-<date>.json` after every action; soft
+    expectations let a run finish past a miss.
+- **New dev dependencies (e2e):** `@guidepup/guidepup` 0.40.0 (2026-11-01) and
+  `@guidepup/playwright` 0.21.0 (2026-10-25), both MIT, under the 14-day rule (0.41.0 was too new).
+  `@guidepup/setup` 0.29.3 runs once through `npx --before`.
+- **Two adjustments to Guidepup:** NVDA starts once, before the browser opens (next to an open
+  browser window it missed Guidepup's 30 s start limit on this machine), and a fixture moves it
+  into each page with Guidepup's own `navigateNVDAtoWebContent`.
+- **What it is not:** a person listening. It hears exactly what NVDA says, with NVDA's default
+  verbosity, in Chromium; it can't judge whether the wording is pleasant to listen to all day,
+  and it doesn't cover Firefox, JAWS or Narrator.
+- **Found and fixed by the first runs:**
+  - "Version restored" was never spoken: the status text was set in the same moment the dialog
+    closed, and NVDA spoke the focus returning to the History button instead. The message is now
+    set on the dialog's `close` event, once focus has settled.
+  - While a card was being moved, NVDA read the card's whole instructions again after every arrow
+    key. A lifted card now drops its description; the live region already gives the keys.

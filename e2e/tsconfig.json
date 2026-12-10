@@ -10,9 +10,11 @@
     "playwright.config.ts",
     "playwright.production.config.ts",
     "playwright.demo.config.ts",
+    "playwright.nvda.config.ts",
     "env.ts",
     "tests",
     "production",
-    "demo"
+    "demo",
+    "nvda"
   ]
 }

@@ -57,6 +57,9 @@ export function VersionHistory({
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
+  // Shown once the dialog has closed and focus is back on the History button: set together with
+  // the close, NVDA spoke the focus change and never the message (the NVDA pass, D67).
+  const pendingMessage = useRef<string | null>(null);
 
   useEffect(() => {
     const node = dialog.current;
@@ -87,7 +90,13 @@ export function VersionHistory({
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          if (pendingMessage.current !== null) {
+            setMessage(pendingMessage.current);
+            pendingMessage.current = null;
+          }
+        }}
         className="kp-dialog m-auto w-[min(60rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-0 text-ink shadow-lift backdrop:bg-ink/40 backdrop:backdrop-blur-sm"
       >
         {open && source !== null && (
@@ -100,7 +109,7 @@ export function VersionHistory({
             onClose={() => setOpen(false)}
             onRestore={(state) => {
               if (!restore(state)) return false;
-              setMessage(`Version restored. Undo takes it back.`);
+              pendingMessage.current = 'Version restored. Undo takes it back.';
               setOpen(false);
               return true;
             }}

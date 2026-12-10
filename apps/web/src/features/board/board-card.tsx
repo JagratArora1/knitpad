@@ -112,7 +112,9 @@ export function BoardCard({
             type="button"
             data-card-handle={card.id}
             aria-label={`Move ${title}`}
-            aria-describedby={instructionsId}
+            // While the card is lifted the live region gives the keys; repeating the instructions
+            // after every arrow key made NVDA read them again each time (the NVDA pass, D67).
+            aria-describedby={lifted ? undefined : instructionsId}
             aria-pressed={lifted}
             onKeyDown={(event) => onMoveKey(event, card)}
             onBlur={(event) => onHandleBlur(card, event.relatedTarget)}

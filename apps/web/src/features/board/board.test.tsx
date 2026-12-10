@@ -117,6 +117,8 @@ describe('board', { timeout: 15_000 }, () => {
 
     await user.keyboard(' ');
     expect(screen.getByRole('button', { name: 'Move a' })).toHaveAttribute('aria-pressed', 'true');
+    // While lifted, the live region gives the keys; the instructions aren't repeated (D67).
+    expect(screen.getByRole('button', { name: 'Move a' })).not.toHaveAccessibleDescription();
     expect(
       screen.getByText(
         'Picked up a, column To do, position 1 of 2. Use the arrow keys to move it, Space to drop it, Escape to cancel.',
@@ -136,6 +138,9 @@ describe('board', { timeout: 15_000 }, () => {
     await user.keyboard('{Enter}');
     expect(screen.getByText('Dropped a in column Doing, position 1 of 1.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Move a' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Move a' })).toHaveAccessibleDescription(
+      /Press Space or Enter to pick up the card/,
+    );
     expect(screen.getByRole('button', { name: 'Move a' })).toHaveFocus();
     expect(cardsIn('To do')).toEqual(['b']);
     expect(cardsIn('Doing')).toEqual(['a']);
