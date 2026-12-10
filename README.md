@@ -3,8 +3,7 @@
 **Local-first collaborative notes and boards: works fully offline, and every device's edits merge
 without conflicts when it reconnects.**
 
-> Status: complete and live, apart from two manual items: a screen-reader pass with NVDA and the demo
-> video. Built: the offline editor, live collaboration, the convergence proofs, kanban boards, accounts and
+> Status: complete and live, apart from one manual item: a screen-reader pass with NVDA. Built: the offline editor, live collaboration, the convergence proofs, kanban boards, accounts and
 > share links, version history with per-user undo, on-device search, the performance and accessibility
 > work, and the deployment with a production smoke test. See [docs/PLAN.md](docs/PLAN.md).
 >
@@ -13,6 +12,11 @@ without conflicts when it reconnects.**
 **Live:** <https://knitpad.jagratarora.com>. Notes and boards are saved in your browser and work offline
 as an installable app, with no account. Sign up to sync a workspace between devices, edit together live
 and share it by link; the sync server runs on Fly.io with its data in Neon Postgres.
+
+**Demo video (2 minutes, with sound):** recorded by a script against the live site, with two browsers side by side;
+the voice reads the captions ([how it is made](docs/DEMO-SCRIPT.md)).
+
+[![knitpad demo video: the owner and a guest editing the same note, 2 minutes, with sound](docs/images/demo-video.jpg)](https://www.jagratarora.com/videos/knitpad-demo.mp4)
 
 ![A note in knitpad: the notes sidebar, the formatting toolbar and the note "Trip to Lisbon"](docs/images/note.png)
 

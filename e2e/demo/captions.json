@@ -1,0 +1,15 @@
+{
+  "intro": "This is knitpad: notes and boards that live in your browser first. On the left, Jagrat. On the right, a guest.",
+  "offline": "Jagrat goes offline. Every keystroke is still saved, on the device.",
+  "reload": "Even a reload works with no network, because the app itself is cached.",
+  "publish": "Back online, Jagrat publishes the workspace so it syncs, and saves a named version.",
+  "share": "Now an edit link. Whoever opens it joins the workspace, with no account.",
+  "live": "Live editing: each device keeps a full copy, the server relays changes, and cursors show who is where.",
+  "partition": "Now both go offline and change the same paragraph.",
+  "converge": "They reconnect. There is no conflict dialog: both copies merge to the same text.",
+  "restore": "Version history: restore the first draft. A restore is a new edit, so undo takes it back.",
+  "revoke": "Revoking the link stops the guest syncing at once. They keep a read-only copy.",
+  "search": "Search works by meaning, and runs entirely on the device.",
+  "searchOffline": "It works offline too. No note text ever leaves the browser.",
+  "end": "Convergence is proven by property tests and three-browser offline merges, with zero axe violations. The write-up is on jagratarora.com/blog/knitpad-local-first"
+}

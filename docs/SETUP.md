@@ -4,7 +4,7 @@ This lists everything you need to set up again to work on knitpad on a new compu
 
 ## Already set up (lives on GitHub or Vercel)
 
-- **Code, history, docs and CI:** the private repo `JagratArora1/knitpad` on GitHub.
+- **Code, history, docs and CI:** the public repo `JagratArora1/knitpad` on GitHub (D66).
 - **Deploy settings:** the `VERCEL_TOKEN` secret and the `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID` variables are stored in the GitHub repo, so pushes to `main` keep deploying the web app without any local setup.
 - **The Vercel project:** `knitpad` (scope `jagrat-aroras-projects`, root `apps/web`), with production at https://knitpad.jagratarora.com (also https://knitpad-snowy.vercel.app).
 - **Context for Claude:** CLAUDE.md and `docs/` (STATUS, PLAN, ARCHITECTURE, DECISIONS). Claude Code's own memory stays on the old machine, so anything a session needs to know must be in these files.

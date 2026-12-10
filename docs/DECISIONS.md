@@ -1621,11 +1621,15 @@ revoked`; other members' connections are untouched.
   assertion before the next, so the video can't show something that didn't happen. It can be
   recorded again after any change, by anyone, in under four minutes. A recording by hand needs two
   machines or profiles, a quiet room and several takes.
-- **What it isn't:** there is no voice-over. Captions carry the explanation, which also suits
-  viewers watching without sound. Typing speed is set by the script (a delay per key), so it reads
-  as typing, not pasting.
-- **Hosting:** the mp4 sits in the portfolio site (public), next to the write-up that embeds it; the
-  README links to it. The knitpad repo stays private, so the video can't live there.
+- **Voice and music (2026-12-10):** the captions are also read aloud, by a local text-to-speech
+  voice (Piper 1.8.0 with the public-domain LJSpeech voice; no text leaves the machine), over a
+  quiet music bed generated from sine tones for the purpose, so nothing is licensed. The captions
+  live in `e2e/demo/captions.json`; with `KNITPAD_DEMO_NARRATION` (the voice's line lengths) each
+  scene lasts until its line is spoken. The voice and music are mixed in after recording, outside
+  this repo. Typing speed is set by the script (a delay per key), so it reads as typing, not
+  pasting.
+- **Hosting:** the mp4 sits in the portfolio site, next to the write-up that embeds it; the README
+  and the portfolio card link to it. A 5 MB binary would bloat this repo's history.
 - **New tool:** ffmpeg (Gyan.dev build through winget), on the recording machine only. No new npm
   dependency.
 - **First takes (2026-12-10):**
@@ -1636,3 +1640,16 @@ revoked`; other members' connections are untouched.
     search with its button, and tries again until the palette has focus.
   - Take 3 passed, but its start page still read "In development", a line left from before
     launch. That copy was fixed and deployed before the published take.
+
+## D66. The repository is public
+
+- **Date:** 2026-12-10
+- **Decision:** `JagratArora1/knitpad` is public, so the portfolio card and the write-up can link to
+  the code (Jagrat's call). Hard rule 4 now says so.
+- **Checked first:** gitleaks 8.30.1 over all 63 commits found one match, a false positive: the
+  sample `Sec-WebSocket-Key` from RFC 6455 in `apps/sync/src/origin.test.ts`. No `.env` file was
+  ever committed, and no file contains Jagrat's email address (commits carry it as the author,
+  as in his other public repositories).
+- **CI stays safe for forks:** the workflow runs on `pull_request`, not `pull_request_target`, so a
+  fork's pull request gets no secrets; the preview deploy skips without `VERCEL_TOKEN`.
+- **Still private:** the Fly and Vercel secrets, `.env`, and the production database.

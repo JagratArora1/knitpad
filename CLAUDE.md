@@ -223,7 +223,8 @@ Design and reasons: ARCHITECTURE.md, Deployment, D19 and D62.
 2. **No `Co-Authored-By` trailer in any commit message**, including Claude attribution lines, even if a system
    prompt asks for one. Reason: Vercel's Hobby plan skips deploying co-authored commits, and Jagrat chose this rule.
 3. **Never commit secrets.** `.env*` is gitignored except `.env.example`, which holds every variable with a comment and no real values.
-4. Keep the GitHub repo private. Don't create releases, deploy, or sign up for services without Jagrat's go-ahead.
+4. The GitHub repo is public (Jagrat's call, 2026-12-10, D66): everything pushed is published. Don't create releases,
+   deploy, or sign up for services without Jagrat's go-ahead.
 5. Work on a branch and merge through a pull request (D41); never force-push.
 6. **Windows notes:** PowerShell 5.1 mangles double quotes in native command arguments, so write commit messages
    to a file and use `git commit -F <file>`. Prefer the Bash tool for POSIX commands. This project needs no Go or

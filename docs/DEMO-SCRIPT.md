@@ -6,15 +6,19 @@ What the video must show, in order, with what to say. It runs on the live site,
 ## Recorded by script (D65)
 
 The published video is recorded by `e2e/demo/demo.spec.ts`, which follows this script with two
-browsers side by side and captions in place of a voice. To record it again:
+browsers side by side. Its captions, in `e2e/demo/captions.json`, are burned in and also read
+aloud by a local text-to-speech voice over a generated music bed (D65). To record it again:
 
-1. Wake the server (`curl https://knitpad-sync.jagratarora.com/health`), then make an account on
+1. Read the captions aloud first (Piper; any tool that writes one WAV per line works) and note
+   each line's length in a JSON array of `{ "text", "seconds" }`.
+2. Wake the server (`curl https://knitpad-sync.jagratarora.com/health`), then make an account on
    it: `fly ssh console -a knitpad-sync -C "node apps/sync/src/bench-account.ts --name=Jagrat"`.
-2. `KNITPAD_DEMO_EMAIL=… KNITPAD_DEMO_PASSWORD=… npm run demo:record` (needs ffmpeg on the PATH,
-   or `FFMPEG=<path>`). It takes under four minutes and deletes the account at the end, also when a
-   step fails.
-3. The result is `e2e/demo/out/knitpad-demo.mp4` (git-ignored, about 95 seconds), with
-   `captions.srt` beside it.
+3. Set `KNITPAD_DEMO_EMAIL`, `KNITPAD_DEMO_PASSWORD` and `KNITPAD_DEMO_NARRATION` (the lengths
+   file), then run `npm run demo:record` (needs ffmpeg on the PATH, or `FFMPEG=<path>`). Each scene
+   lasts until its line is spoken. It takes about five minutes and deletes the account at the end,
+   also when a step fails.
+4. The result is `e2e/demo/out/knitpad-demo.mp4` (git-ignored, silent), with `captions.srt` beside
+   it; mix the voice in at each caption's start, 0.35 s late, and the music under it.
 
 The scenes below are what a recording by hand would follow; the scripted one leaves out the board
 scene and shares an edit link instead of a view link, so the guest can type.

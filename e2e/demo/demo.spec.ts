@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { PRODUCTION_SYNC_URL, PRODUCTION_WEB_URL } from '../production/urls.ts';
+import CAPTIONS from './captions.json' with { type: 'json' };
 
 // The demo video (docs/DEMO-SCRIPT.md), recorded from the live site by a script rather than by
 // hand (D65): two browsers side by side, the owner on the left and a guest with an edit link on
@@ -13,6 +14,29 @@ import { PRODUCTION_SYNC_URL, PRODUCTION_WEB_URL } from '../production/urls.ts';
 // e2e/demo/out/knitpad-demo.mp4.
 
 const EMAIL = process.env['KNITPAD_DEMO_EMAIL'] ?? '';
+/**
+ * Optional narration (D65): a JSON array of { text, seconds }, one per caption, from a local
+ * text-to-speech run. Each scene then lasts until its line has been spoken; the voice itself is
+ * mixed in after recording, starting VOICE_LEAD seconds after each caption.
+ */
+const NARRATION = process.env['KNITPAD_DEMO_NARRATION'];
+const VOICE_LEAD = 0.35;
+const VOICE_TAIL = 0.45;
+const spoken = new Map<string, number>();
+if (NARRATION !== undefined) {
+  const lines: unknown = JSON.parse(readFileSync(NARRATION, 'utf8'));
+  if (!Array.isArray(lines)) throw new Error('narration: expected an array');
+  for (const line of lines as unknown[]) {
+    if (typeof line !== 'object' || line === null) throw new Error('narration: bad line');
+    const { text, seconds } = line as { text?: unknown; seconds?: unknown };
+    if (typeof text !== 'string' || typeof seconds !== 'number') {
+      throw new Error('narration: each line needs text and seconds');
+    }
+    spoken.set(text, seconds);
+  }
+  const missing = Object.values(CAPTIONS).filter((text) => !spoken.has(text));
+  if (missing.length > 0) throw new Error(`narration: no recording of ${missing.join(' | ')}`);
+}
 const PASSWORD = process.env['KNITPAD_DEMO_PASSWORD'] ?? '';
 const FFMPEG = process.env['FFMPEG'] ?? 'ffmpeg';
 const OUT = resolve(import.meta.dirname, 'out');
@@ -130,17 +154,26 @@ test('record the demo video', async ({ browser }) => {
   await a.goto('/');
 
   const start = Date.now();
+  const elapsed = () => (Date.now() - start) / 1000;
   const captions: { at: number; text: string }[] = [];
-  const say = (text: string) => captions.push({ at: (Date.now() - start) / 1000, text });
+  let voiceFree = 0;
+  /** Shows a caption once the previous one has been read aloud (when narrated). */
+  const say = async (key: keyof typeof CAPTIONS) => {
+    const wait = voiceFree - elapsed();
+    if (wait > 0) await a.waitForTimeout(wait * 1000);
+    const text = CAPTIONS[key];
+    captions.push({ at: elapsed(), text });
+    voiceFree = elapsed() + VOICE_LEAD + (spoken.get(text) ?? 0) + VOICE_TAIL;
+  };
   const pause = (ms: number) => a.waitForTimeout(ms);
 
-  say('knitpad: notes and boards that live in your browser first. Left: Jagrat. Right: a guest.');
+  await say('intro');
   await pause(4_500);
   await a.getByRole('link', { name: 'Open my notes' }).click();
   await expect(a.getByRole('heading', { level: 1, name: 'Your notes' })).toBeVisible();
   await pause(1_000);
 
-  say('Offline, every keystroke is saved on the device.');
+  await say('offline');
   await a.context().setOffline(true);
   await expect(pill(a)).toHaveText(/Offline/);
   await pause(1_200);
@@ -157,13 +190,13 @@ test('record the demo video', async ({ browser }) => {
     await a.keyboard.type(line, { delay: 28 });
   }
   await pause(1_000);
-  say('Even a reload works with no network: the app itself is cached.');
+  await say('reload');
   await pause(1_500);
   await a.reload();
   await expect(editor(a)).toContainText('Where we stay');
   await pause(2_500);
 
-  say('Back online, publish the workspace so it syncs, and save a named version.');
+  await say('publish');
   await a.context().setOffline(false);
   await a.getByRole('button', { name: 'Publish to sync' }).click();
   await expect(a.getByText('Synced to your account')).toBeVisible();
@@ -184,7 +217,7 @@ test('record the demo video', async ({ browser }) => {
   await history.getByRole('button', { name: 'Close' }).click();
   await pause(800);
 
-  say('Share an edit link. Whoever opens it joins, no account needed.');
+  await say('share');
   await a.getByRole('button', { name: 'Share', exact: true }).click();
   const share = a.getByRole('dialog', { name: 'Share this workspace' });
   await share.getByRole('radio', { name: 'Edit' }).check();
@@ -195,6 +228,7 @@ test('record the demo video', async ({ browser }) => {
     .inputValue();
   await pause(1_800);
   await share.getByRole('button', { name: 'Done' }).click();
+  await expect(share).toBeHidden();
   await b.goto(link);
   await expect(b.getByRole('region', { name: 'Sync' })).toContainText('Can edit');
   await pause(800);
@@ -205,20 +239,40 @@ test('record the demo video', async ({ browser }) => {
   await expect(editor(b)).toContainText('Where we stay', { timeout: 30_000 });
   await pause(1_500);
 
-  say(
-    'Live: each device keeps a full copy and the server relays changes. Cursors show who is where.',
-  );
-  await editor(a).click();
-  await a.keyboard.press('Control+End');
-  await a.keyboard.press('Enter');
+  await say('live');
+  // A new paragraph after the last one. Under load the editor can miss where a click put the
+  // caret (it once split a paragraph, once added at the top), so check and, if wrong, undo and
+  // try again.
+  await expect(async () => {
+    await editor(a).getByText('near the castle.').click();
+    await a.waitForTimeout(300);
+    await a.keyboard.press('Control+End');
+    await a.waitForTimeout(300);
+    await a.keyboard.press('Enter');
+    await a.waitForTimeout(200);
+    const atEnd = await a.evaluate(() => {
+      const content = document.querySelector('[aria-label="Note content"]')?.cloneNode(true);
+      if (!(content instanceof HTMLElement)) return false;
+      for (const caret of content.querySelectorAll('.kp-caret')) caret.remove();
+      const blocks = [...content.querySelectorAll('p')].map((p) => p.textContent);
+      return blocks.at(-1) === '' && blocks.at(-2)?.endsWith('near the castle.') === true;
+    });
+    if (!atEnd) {
+      await a.keyboard.press('Control+z');
+      throw new Error('the new paragraph is not at the end');
+    }
+  }).toPass({ timeout: 30_000 });
   await a.keyboard.type('Sunday: Sintra if the weather holds.', { delay: 45 });
+  await expect
+    .poll(() => noteText(a))
+    .toContain('near the castle.Sunday: Sintra if the weather holds.');
   await editor(b).getByText('LX Factory after lunch.').click();
   await b.keyboard.press('End');
   await b.keyboard.type(' Dinner at eight.', { delay: 70 });
   await expect(editor(a)).toContainText('Dinner at eight.');
   await pause(2_000);
 
-  say('Now both go offline and change the same paragraph.');
+  await say('partition');
   await a.context().setOffline(true);
   await b.context().setOffline(true);
   await expect(pill(a)).toHaveText(/Offline/);
@@ -231,7 +285,7 @@ test('record the demo video', async ({ browser }) => {
   await b.keyboard.type('Booked! ', { delay: 80 });
   await pause(2_500);
 
-  say('Reconnect: no conflict dialog. Both copies merge to the same text.');
+  await say('converge');
   await a.context().setOffline(false);
   await b.context().setOffline(false);
   await expect
@@ -245,7 +299,7 @@ test('record the demo video', async ({ browser }) => {
     .toBe(true);
   await pause(3_500);
 
-  say('Version history: restore the first draft. A restore is a new edit, so undo takes it back.');
+  await say('restore');
   await a.getByRole('button', { name: 'History' }).click();
   await history.getByRole('button', { name: /First draft/ }).click();
   await expect(history.getByRole('region', { name: 'Preview' })).toContainText('Where we stay');
@@ -263,7 +317,7 @@ test('record the demo video', async ({ browser }) => {
   await expect(editor(b)).toContainText('Booked!');
   await pause(2_500);
 
-  say('Revoke the link: the guest stops syncing at once and keeps a read-only copy.');
+  await say('revoke');
   await a.getByRole('button', { name: 'Share', exact: true }).click();
   await pause(700);
   await share.getByRole('button', { name: /^Revoke link: Can edit/ }).click();
@@ -272,7 +326,7 @@ test('record the demo video', async ({ browser }) => {
   await share.getByRole('button', { name: 'Done' }).click();
   await pause(2_000);
 
-  say('Search by meaning runs entirely on the device.');
+  await say('search');
   const search = a.getByRole('dialog', { name: 'Search notes' });
   const box = search.getByRole('combobox', { name: 'Search notes by meaning' });
   await searchReady(a);
@@ -280,7 +334,7 @@ test('record the demo video', async ({ browser }) => {
   await expect(search.getByRole('option').first()).toContainText('Trip plan', { timeout: 60_000 });
   await pause(2_000);
   await box.press('Escape');
-  say('It works offline too, and no note text ever leaves the browser.');
+  await say('searchOffline');
   await a.context().setOffline(true);
   await expect(pill(a)).toHaveText(/Offline/);
   await pause(1_000);
@@ -291,10 +345,10 @@ test('record the demo video', async ({ browser }) => {
   await box.press('Enter');
   await pause(3_000);
 
-  say(
-    'Proven by property tests and three-browser offline merges; 0 axe violations. Write-up: jagratarora.com/blog/knitpad-local-first',
-  );
+  await say('end');
   await pause(6_000);
+  const lastWait = voiceFree - elapsed();
+  if (lastWait > 0) await pause(lastWait * 1000);
   const end = Date.now();
 
   // Closing both browsers saves the videos; afterEach deletes the account.
