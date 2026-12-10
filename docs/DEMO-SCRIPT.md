@@ -3,6 +3,22 @@
 What the video must show, in order, with what to say. It runs on the live site,
 <https://knitpad.jagratarora.com>, so every claim is something a viewer can try.
 
+## Recorded by script (D65)
+
+The published video is recorded by `e2e/demo/demo.spec.ts`, which follows this script with two
+browsers side by side and captions in place of a voice. To record it again:
+
+1. Wake the server (`curl https://knitpad-sync.jagratarora.com/health`), then make an account on
+   it: `fly ssh console -a knitpad-sync -C "node apps/sync/src/bench-account.ts --name=Jagrat"`.
+2. `KNITPAD_DEMO_EMAIL=… KNITPAD_DEMO_PASSWORD=… npm run demo:record` (needs ffmpeg on the PATH,
+   or `FFMPEG=<path>`). It takes under four minutes and deletes the account at the end, also when a
+   step fails.
+3. The result is `e2e/demo/out/knitpad-demo.mp4` (git-ignored, about 95 seconds), with
+   `captions.srt` beside it.
+
+The scenes below are what a recording by hand would follow; the scripted one leaves out the board
+scene and shares an edit link instead of a view link, so the guest can type.
+
 ## Before recording
 
 - Two browser windows side by side, each 960 px wide or so. Window A is a normal profile; window B is a

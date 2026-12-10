@@ -20,10 +20,10 @@ describe('app shell', () => {
     expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument();
   });
 
-  it('says the app is in development and that sync is not available yet', async () => {
+  it('says notes work offline and, with no sync server, that the build is local-only', async () => {
     renderAt('/');
-    expect(await screen.findByText(/^In development/)).toBeInTheDocument();
-    expect(screen.getByText(/^Sync isn.t available yet\./)).toBeInTheDocument();
+    expect(await screen.findByText(/work online or offline\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^This build has no sync server/)).toBeInTheDocument();
   });
 
   it('links every page to the privacy policy, which says what is stored and how to delete it', async () => {

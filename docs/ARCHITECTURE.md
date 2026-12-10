@@ -480,10 +480,10 @@ therefore needs a name under jagratarora.com (for example `sync.knitpad.jagratar
 platform name such as `*.fly.dev`; its `SYNC_PUBLIC_URL` must be https, and Google's production redirect
 URI is that origin plus `/auth/google/callback`.
 
-**Environment.** `VITE_SYNC_URL` is deliberately **unset** in every Vercel environment, so the build is
-local-only and the start page says sync isn't available yet. When the sync server is live (M8), set
-`VITE_SYNC_URL=wss://<sync host>` for production in Vercel, add that origin to the CSP `connect-src`, and
-add the web origin to the sync server's `ALLOWED_ORIGINS`. `VITE_*` values are baked in at build time, so a
+**Environment.** `VITE_SYNC_URL` is `wss://knitpad-sync.jagratarora.com` for production in Vercel (M8,
+D62); previews leave it unset, so they are local-only and the start page says the build has no sync
+server. Moving the sync server means changing that variable, the CSP `connect-src`, and the sync server's
+`ALLOWED_ORIGINS` (the web origin) together. `VITE_*` values are baked in at build time, so a
 change needs a new deploy.
 
 ## Open questions

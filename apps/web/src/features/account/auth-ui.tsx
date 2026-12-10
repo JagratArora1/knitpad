@@ -149,8 +149,8 @@ export function Divider({ label }: { label: string }) {
 export function NoAccounts() {
   return (
     <AuthCard
-      title="Accounts aren’t available yet"
-      intro="This build runs local-only: your notes stay in this browser. Accounts arrive with sync."
+      title="Accounts aren’t available in this build"
+      intro="This build has no sync server, so it runs local-only: your notes stay in this browser."
     >
       <a href="/" className="font-medium text-accent-strong underline-offset-4 hover:underline">
         Back to the start page

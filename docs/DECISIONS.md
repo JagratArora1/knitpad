@@ -1603,3 +1603,36 @@ revoked`; other members' connections are untouched.
   "Bench"), for the demo video. Names are letters, digits, spaces and `.'-`, 1 to 60 characters,
   starting with a letter or digit. That refuses bidirectional overrides and markup, like the
   sign-up form (D48).
+
+## D65. The demo video is recorded by a script against the live site
+
+- **Decision:** the demo video comes from a Playwright spec, `e2e/demo/demo.spec.ts`
+  (`npm run demo:record`), not from a screen recording made by hand.
+  - Two browsers, 960 × 1080 each: the owner on the left (signed in with a bench account named with
+    `--name`, D64) and a guest on the right who joins through an edit link with no account.
+  - Each browser records its own video. The spec writes captions (SRT) as each scene starts, and
+    ffmpeg puts the two videos side by side and burns the captions in, giving one 1920 × 1080 mp4.
+  - The scenes follow `docs/DEMO-SCRIPT.md`: offline edits and a reload, publish, a named version,
+    an edit link, live typing with cursors, both offline on one paragraph, convergence, restore and
+    undo, revoke, search online and offline.
+  - Setup before the first caption (sign-in, installing the service worker) is cut off; so is the
+    end, where the account deletes itself (D63).
+- **Why:** every frame is the real app talking to the real server, and each step is checked by an
+  assertion before the next, so the video can't show something that didn't happen. It can be
+  recorded again after any change, by anyone, in under four minutes. A recording by hand needs two
+  machines or profiles, a quiet room and several takes.
+- **What it isn't:** there is no voice-over. Captions carry the explanation, which also suits
+  viewers watching without sound. Typing speed is set by the script (a delay per key), so it reads
+  as typing, not pasting.
+- **Hosting:** the mp4 sits in the portfolio site (public), next to the write-up that embeds it; the
+  README links to it. The knitpad repo stays private, so the video can't live there.
+- **New tool:** ffmpeg (Gyan.dev build through winget), on the recording machine only. No new npm
+  dependency.
+- **First takes (2026-12-10):**
+  - Take 1 stopped at the search scene: the search model (about 20 MB) was still loading after a
+    minute. The spec now loads it before the first caption. Like any first visit, the video's
+    browsers download it once; the scene then shows search, not the download.
+  - Take 2 stopped in setup: Ctrl+K pressed during a view transition was lost (D51). The spec opens
+    search with its button, and tries again until the palette has focus.
+  - Take 3 passed, but its start page still read "In development", a line left from before
+    launch. That copy was fixed and deployed before the published take.

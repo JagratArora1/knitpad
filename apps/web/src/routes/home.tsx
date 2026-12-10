@@ -67,10 +67,10 @@ export function HomePage() {
             <p className="text-sm text-muted">No account. Nothing to install.</p>
           </div>
           <div className="space-y-1 text-sm text-muted">
-            <p>In development: notes work in this browser, online or offline.</p>
-            {/* Production has no sync server until M8, so it is local-only and has no accounts. */}
+            <p>Notes are saved in this browser and work online or offline.</p>
+            {/* A build without a sync server (previews) is local-only and has no accounts. */}
             {state === null ? (
-              <p>Sync isn&apos;t available yet. This build runs local-only, in your browser.</p>
+              <p>This build has no sync server: it runs local-only, in your browser.</p>
             ) : state.user === null ? (
               <p>
                 <Link

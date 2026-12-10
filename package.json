@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "test:e2e": "npm run test -w @knitpad/e2e",
     "test:production": "npm run test:production -w @knitpad/e2e",
+    "demo:record": "npm run demo:record -w @knitpad/e2e",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

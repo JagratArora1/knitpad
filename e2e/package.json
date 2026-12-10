@@ -9,7 +9,8 @@
     "test": "playwright test",
     "typecheck": "tsc --noEmit -p .",
     "install-browsers": "playwright install chromium",
-    "test:production": "playwright test -c playwright.production.config.ts"
+    "test:production": "playwright test -c playwright.production.config.ts",
+    "demo:record": "playwright test -c playwright.demo.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
