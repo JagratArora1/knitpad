@@ -1,0 +1,235 @@
+{
+  "check": "nvda-pass",
+  "date": "2026-12-10T11:19:46.422Z",
+  "what": "docs/A11Y.md, \"Screen reader: NVDA on Windows\": what NVDA said around each action, recorded by Guidepup",
+  "web": "https://knitpad.jagratarora.com",
+  "nvda": "NVDA 2026.3 (Guidepup build 0.2.1-2026.3), its default settings, browse mode",
+  "browser": "Chromium 158.0.8127.18",
+  "machine": {
+    "os": "win32 10.0.26300",
+    "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz"
+  },
+  "heard": [
+    {
+      "item": "Start page",
+      "action": "next level-1 heading (H key)",
+      "said": ["main landmark, knitpad, region, knitpad, heading, level 1"]
+    },
+    {
+      "item": "Start page",
+      "action": "focus the skip link",
+      "said": [""]
+    },
+    {
+      "item": "Start page",
+      "action": "focus \"Open my notes\"",
+      "said": ["Open my notes, link"]
+    },
+    {
+      "item": "Workspace",
+      "action": "Enter on \"Open my notes\"",
+      "said": [""]
+    },
+    {
+      "item": "New note",
+      "action": "Enter on \"New note\"",
+      "said": [
+        "Workspace, complementary landmark, New note, button. Untitled, document. Title, edit, Untitled, blank"
+      ]
+    },
+    {
+      "item": "New note",
+      "action": "Enter in the title",
+      "said": ["Note content, edit, multi line, Start writing..."]
+    },
+    {
+      "item": "Workspace",
+      "action": "focus the note link in the sidebar",
+      "said": [
+        "Workspace, complementary landmark, Notes, navigation landmark, list, with 1 item, Trip plan, same page, link, current page"
+      ]
+    },
+    {
+      "item": "Editor",
+      "action": "Up arrow (previous line)",
+      "said": ["Flights land Friday at 9:40."]
+    },
+    {
+      "item": "Editor",
+      "action": "Down arrow (next line)",
+      "said": ["Where we stay: a flat in, spelling error, Alfama."]
+    },
+    {
+      "item": "Editor",
+      "action": "Control+Up arrow (previous paragraph)",
+      "said": ["Flights land Friday at 9:40."]
+    },
+    {
+      "item": "Editor",
+      "action": "focus the Bold button",
+      "said": [
+        "Formatting, tool bar. Bold, toggle button, not pressed, Bold (Ctrl plus B), Control plus, B"
+      ]
+    },
+    {
+      "item": "Editor",
+      "action": "Bold button with bold text selected",
+      "said": [
+        "Formatting, tool bar. Bold, toggle button, pressed, Bold (Ctrl plus B), Control plus, B"
+      ]
+    },
+    {
+      "item": "Sync status",
+      "action": "network off",
+      "said": ["Offline: changes are saved on this device"]
+    },
+    {
+      "item": "Sync status",
+      "action": "typing 17 characters offline",
+      "said": [""]
+    },
+    {
+      "item": "Sync status",
+      "action": "network on",
+      "said": ["Online"]
+    },
+    {
+      "item": "Board",
+      "action": "focus \"Move Ship it\" (entering the To do list)",
+      "said": [
+        "To do cards, list, with 3 items, Move Ship it, toggle button, not pressed, Press Space or Enter to pick up the card. Then use the arrow keys to move it between positions and columns, Space or Enter to drop it, and Escape to cancel."
+      ]
+    },
+    {
+      "item": "Board",
+      "action": "Space (pick up)",
+      "said": [
+        "Picked up Ship it, column To do, position 2 of 3. Use the arrow keys to move it, Space to drop it, Escape to cancel.. pressed"
+      ]
+    },
+    {
+      "item": "Board",
+      "action": "Right arrow",
+      "said": [
+        "Ship it: column Doing, position 1 of 1.. Doing, region, Doing cards, list, with 1 item, Move Ship it, toggle button, pressed"
+      ]
+    },
+    {
+      "item": "Board",
+      "action": "Right arrow",
+      "said": [
+        "Ship it: column Done, position 1 of 1.. Done, region, Done cards, list, with 1 item, Move Ship it, toggle button, pressed"
+      ]
+    },
+    {
+      "item": "Board",
+      "action": "Space (drop)",
+      "said": [
+        "Dropped Ship it in column Done, position 1 of 1.. Press Space or Enter to pick up the card. Then use the arrow keys to move it between positions and columns, Space or Enter to drop it, and Escape to cancel.. not pressed"
+      ]
+    },
+    {
+      "item": "Workspace",
+      "action": "focus the board link in the sidebar",
+      "said": [
+        "Workspace, complementary landmark, Boards, navigation landmark, list, with 1 item, Launch plan, same page, link, current page"
+      ]
+    },
+    {
+      "item": "History",
+      "action": "open History",
+      "said": [
+        "Version history, dialog, Earlier versions of this note. Restoring one changes it for everyone, and Undo takes it back. Name this version. Close, button. Version history, dialog, Earlier versions of this note. Restoring one changes it for everyone, and Undo takes it back. Name this version. button, Close"
+      ]
+    },
+    {
+      "item": "History",
+      "action": "focus the saved version",
+      "said": [
+        "Versions, list, with 2 items, First draft Dec 10, 2026, 4:51 PM, toggle button, not pressed"
+      ]
+    },
+    {
+      "item": "History",
+      "action": "focus \"Restore this version\" (in the preview)",
+      "said": ["Preview, region, Restore this version, button"]
+    },
+    {
+      "item": "History",
+      "action": "Enter on \"Restore this version\"",
+      "said": ["Confirm restore, grouping, Restore, button"]
+    },
+    {
+      "item": "History",
+      "action": "confirm Restore",
+      "said": [
+        "out of list, clickable, same page, link, Skip to content. main landmark, History, button, opens dialog. Version restored. Undo takes it back."
+      ]
+    },
+    {
+      "item": "Search",
+      "action": "Ctrl+K",
+      "said": [
+        "unknown. Search notes, dialog. knitpad, document. Search notes, dialog. Search notes by meaning, combo box, collapsed, has auto complete, editable, Search by meaning, e dot g. when is the launch review?, blank"
+      ]
+    },
+    {
+      "item": "Search",
+      "action": "type a question",
+      "said": ["Searching.... 3 results.. expanded"]
+    },
+    {
+      "item": "Search",
+      "action": "Down arrow",
+      "said": [
+        "Matching notes, list. Trip plan Where we stay: a flat in Alfama. Near the castle., 1 of 3"
+      ]
+    },
+    {
+      "item": "Share dialog",
+      "action": "open Share",
+      "said": [
+        "Share this workspace, dialog, Anyone with a link can open every note and board in this workspace, no account needed. Revoke a link to cut off everyone using it, at once.. form landmark. People with the link can, grouping. Share this workspace, dialog, Anyone with a link can open every note and board in this workspace, no account needed. Revoke a link to cut off everyone using it, at once.. form landmark. People with the link can, grouping. View, radio button, checked, 1 of 2"
+      ]
+    },
+    {
+      "item": "Share dialog",
+      "action": "from the Edit option to the View option",
+      "said": ["Edit, radio button, not checked, 2 of 2. View, radio button, checked, 1 of 2"]
+    },
+    {
+      "item": "Share dialog",
+      "action": "focus the new link",
+      "said": [
+        "New link (Can view, no expiry), edit, read only, selected https: slash slash knitpad dot jagratarora dot com slash s slash ESR Cvtw Vi W 0BC Yyw P Lm 1-Iwcs Mg S Lt Xcaa Ai Pm KDT 7k"
+      ]
+    },
+    {
+      "item": "Share dialog",
+      "action": "focus its revoke button",
+      "said": ["Working links, region, list, with 1 item, Revoke link: Can view, no expiry, button"]
+    },
+    {
+      "item": "Read-only note",
+      "action": "next level-1 heading (H key)",
+      "said": ["main landmark, Trip plan, heading, level 1"]
+    },
+    {
+      "item": "Read-only note",
+      "action": "the next 4 items after the heading",
+      "said": [
+        "View only: you can read this note but not change it.",
+        "button, opens dialog, History",
+        "Title, edit, read only, Untitled",
+        "Note content"
+      ]
+    },
+    {
+      "item": "Sign-in errors",
+      "action": "submit a wrong password",
+      "said": [
+        "Signing in..., button, unavailable. alert, That email and password don’t match an account. If you’ve just signed up, confirm your email first."
+      ]
+    }
+  ]
+}

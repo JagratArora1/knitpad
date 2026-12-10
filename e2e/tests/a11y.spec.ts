@@ -244,3 +244,85 @@ test('reduced motion turns transitions and animations off', async ({ page }) => 
   expect(reduced.transition).toBeLessThan(0.001);
   expect(reduced.animation).toBeLessThan(0.001);
 });
+
+/**
+ * What the focused element shows: an outline (from `:focus-visible`), or, for a place to type,
+ * the text caret (the editor and the search field draw no outline, as WCAG allows for text entry).
+ * Marks the element, so a full cycle of tab stops can be told apart from a repeat.
+ */
+async function focusIndicator(page: Page) {
+  return page.evaluate(() => {
+    const element = document.activeElement;
+    if (!(element instanceof HTMLElement) || element === document.body) {
+      return { kind: 'left the page', name: '', seen: true };
+    }
+    const seen = element.dataset['tabSeen'] === '1';
+    element.dataset['tabSeen'] = '1';
+    const style = getComputedStyle(element);
+    const typing =
+      element.isContentEditable ||
+      element instanceof HTMLTextAreaElement ||
+      (element instanceof HTMLInputElement &&
+        !['button', 'checkbox', 'radio', 'submit'].includes(element.type));
+    const outline = style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2;
+    const label = element.getAttribute('aria-label') ?? element.textContent?.trim().slice(0, 40);
+    return {
+      kind: outline ? 'outline' : typing ? 'caret' : 'none',
+      name: `${element.tagName.toLowerCase()} "${label ?? ''}"`,
+      seen,
+    };
+  });
+}
+
+// A11Y.md, Keyboard: the two items that were manual (D67).
+test('focus is visible on every tab stop, in both themes, and returns after dialogs', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await openMyNotes(page);
+  await createNote(page, 'Focus check', 'Some text.');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    for (const where of ['start page', 'note'] as const) {
+      if (where === 'start page') {
+        await page.goto('/');
+        await expect(page.getByRole('link', { name: 'Open my notes' })).toBeVisible();
+      } else {
+        await page.getByRole('link', { name: 'Open my notes' }).click();
+        await page
+          .getByRole('navigation', { name: 'Notes' })
+          .getByRole('link', { name: 'Focus check' })
+          .click();
+        await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Focus check');
+      }
+      await page.evaluate(() => {
+        for (const element of document.querySelectorAll('[data-tab-seen]')) {
+          element.removeAttribute('data-tab-seen');
+        }
+      });
+      await page.locator('body').focus();
+      let stops = 0;
+      for (let press = 0; press < 60; press += 1) {
+        await page.keyboard.press('Tab');
+        const { kind, name, seen } = await focusIndicator(page);
+        if (seen) break;
+        stops += 1;
+        expect.soft(kind, `${colorScheme}, ${where}: focus on ${name}`).not.toBe('none');
+      }
+      expect.soft(stops, `${colorScheme}, ${where}: tab stops checked`).toBeGreaterThan(5);
+    }
+  }
+
+  // History: focus returns to its button.
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByRole('dialog', { name: 'Version history' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'History' })).toBeFocused();
+
+  // Search, closed without a result: focus returns to the editor.
+  await editor(page).click();
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('combobox', { name: 'Search notes by meaning' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(editor(page)).toBeFocused();
+});

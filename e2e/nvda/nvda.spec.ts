@@ -125,9 +125,11 @@ test('NVDA reads the checklist in docs/A11Y.md', async ({
     soft(
       'start',
       // That it is the first stop for Tab is checked by the keyboard tests (A11Y.md, Keyboard).
-      await hear('Start page', 'focus the skip link', () =>
-        page.getByRole('link', { name: 'Skip to content' }).focus(),
-      ),
+      // From another control: Guidepup's move into the page can leave focus on the skip link.
+      await hear('Start page', 'focus the skip link', async () => {
+        await page.getByRole('link', { name: 'Open my notes' }).focus();
+        await page.getByRole('link', { name: 'Skip to content' }).focus();
+      }),
       /Skip to content/i,
       /link/i,
     );

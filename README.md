@@ -3,7 +3,7 @@
 **Local-first collaborative notes and boards: works fully offline, and every device's edits merge
 without conflicts when it reconnects.**
 
-> Status: complete and live, apart from one manual item: a screen-reader pass with NVDA. Built: the offline editor, live collaboration, the convergence proofs, kanban boards, accounts and
+> Status: complete and live. Built: the offline editor, live collaboration, the convergence proofs, kanban boards, accounts and
 > share links, version history with per-user undo, on-device search, the performance and accessibility
 > work, and the deployment with a production smoke test. See [docs/PLAN.md](docs/PLAN.md).
 >
@@ -204,8 +204,10 @@ What exists now (M0 to M3):
 
 - **Accessibility** (M7, [D61](docs/DECISIONS.md)): axe in 26 states (every route, dialog and
   state, the board's keyboard move included), in light and dark, with zero violations, enforced in
-  CI; reduced motion turns every transition and animation off. Checklist and the manual
-  screen-reader pass: [docs/A11Y.md](docs/A11Y.md) (the NVDA pass is still to do).
+  CI; reduced motion turns every transition and animation off. Focus is visible on every tab stop
+  in both themes (tested). The NVDA pass, by NVDA itself driven by Guidepup ([D67](docs/DECISIONS.md)),
+  heard every item of the checklist on the live site and found two problems, both fixed: what it
+  said is in [docs/A11Y.md](docs/A11Y.md) and `bench/results/nvda-2026-12-10.json`.
 - **Performance** (M7, [D59](docs/DECISIONS.md), [D60](docs/DECISIONS.md)): the numbers below, each
   from a file in `bench/results/` with the machine it ran on. The bundle budget fails CI on a
   regression; a per-socket message rate limit guards the sync server.
@@ -224,17 +226,17 @@ Results (from `bench/results/` and the e2e suite; "not measured yet" means exact
 
 ## Roadmap
 
-| Milestone | Scope                                                                                                |
-| --------- | ---------------------------------------------------------------------------------------------------- |
-| **M0** ✅ | Monorepo, tooling, CI, smoke tests, docs                                                             |
-| **M1** ✅ | Local-only editor, IndexedDB persistence, offline PWA                                                |
-| **M2** ✅ | Sync server, live collaboration, presence and cursors                                                |
-| **M3** ✅ | Offline edits and reconnect; convergence and property tests                                          |
-| **M4** ✅ | Workspaces, kanban board, accounts, share links and permissions                                      |
-| **M5** ✅ | Version history, snapshots, per-user undo                                                            |
-| **M6** ✅ | On-device semantic search (WebGPU measured, WebAssembly chosen)                                      |
-| M7        | Performance (large docs, lazy loading, bundle budget) and accessibility audit: all but the NVDA pass |
-| **M8** ✅ | Deployed (Vercel, Fly.io, Neon), production smoke, account deletion, write-up; demo video to record  |
+| Milestone | Scope                                                                                              |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| **M0** ✅ | Monorepo, tooling, CI, smoke tests, docs                                                           |
+| **M1** ✅ | Local-only editor, IndexedDB persistence, offline PWA                                              |
+| **M2** ✅ | Sync server, live collaboration, presence and cursors                                              |
+| **M3** ✅ | Offline edits and reconnect; convergence and property tests                                        |
+| **M4** ✅ | Workspaces, kanban board, accounts, share links and permissions                                    |
+| **M5** ✅ | Version history, snapshots, per-user undo                                                          |
+| **M6** ✅ | On-device semantic search (WebGPU measured, WebAssembly chosen)                                    |
+| **M7** ✅ | Performance (large docs, lazy loading, bundle budget) and accessibility audit, NVDA pass included  |
+| **M8** ✅ | Deployed (Vercel, Fly.io, Neon), production smoke, account deletion, write-up, narrated demo video |
 
 Details and acceptance criteria: [docs/PLAN.md](docs/PLAN.md).
 
