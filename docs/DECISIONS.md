@@ -1678,8 +1678,10 @@ test:nvda`). The run is by hand and Windows only: NVDA takes over the keyboard a
   verbosity, in Chromium; it can't judge whether the wording is pleasant to listen to all day,
   and it doesn't cover Firefox, JAWS or Narrator.
 - **Found and fixed by the first runs:**
-  - "Version restored" was never spoken: the status text was set in the same moment the dialog
-    closed, and NVDA spoke the focus returning to the History button instead. The message is now
-    set on the dialog's `close` event, once focus has settled.
+  - "Version restored" was never spoken. NVDA cancels speech when focus moves, and closing the
+    dialog moves focus back to the History button; a message set with the close (first run) or on
+    the dialog's `close` event (second run, `nvda-2026-12-10-second-run.json`) was cancelled with
+    it. The message now appears 500 ms after the close; NVDA then says "History, button, opens
+    dialog. Version restored. Undo takes it back."
   - While a card was being moved, NVDA read the card's whole instructions again after every arrow
     key. A lifted card now drops its description; the live region already gives the keys.

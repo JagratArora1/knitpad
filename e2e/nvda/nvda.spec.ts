@@ -120,7 +120,7 @@ test('NVDA reads the checklist in docs/A11Y.md', async ({
     soft(
       'start',
       await browse('Start page', 'next level-1 heading (H key)', keys.moveToNextHeadingLevel1),
-      /heading, level 1, knitpad/i,
+      /knitpad, heading, level 1/i,
     );
     soft(
       'start',
@@ -468,8 +468,8 @@ test('NVDA reads the checklist in docs/A11Y.md', async ({
       'read-only',
       await browse('Read-only note', 'the next 4 items after the heading', keys.moveToNext, 4),
       /View only: you can read this note but not change it/i,
+      /Title, edit, read only/i,
       /Note content/,
-      /read ?only/i,
     );
     await guest.context().close();
   });
@@ -490,7 +490,8 @@ test('NVDA reads the checklist in docs/A11Y.md', async ({
         () => visitor.getByRole('button', { name: 'Sign in' }).click(),
         2_500,
       ),
-      /email or password|not right|wrong|couldn|incorrect/i,
+      /alert/i,
+      /email and password don.t match/i,
     );
     await visitor.context().close();
   });

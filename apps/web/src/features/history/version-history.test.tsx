@@ -1,5 +1,5 @@
 import type { VersionInfo } from '@knitpad/shared';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { VersionRequestError, type VersionSource } from '../../lib/versions/version-source.ts';
@@ -91,7 +91,11 @@ describe('version history', () => {
     expect(restore).toHaveBeenCalledTimes(1);
     expect(decoder.decode(restore.mock.calls[0]?.[0])).toBe('first draft');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Version restored. Undo takes it back.');
+    // A moment after the dialog closes, so NVDA's focus change doesn't cancel it (D67).
+    expect(screen.getByRole('status')).toHaveTextContent('');
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Version restored. Undo takes it back.'),
+    );
   });
 
   it('names the current state as a version', async () => {

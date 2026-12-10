@@ -37,6 +37,9 @@ function errorMessage(error: unknown, what: What): string {
  * version, and restore, which asks first. Viewers can look but not name or restore. Restoring
  * closes the dialog and says how to take it back (it is one undo step).
  */
+/** How long after the dialog closes the restore message appears (D67). */
+const ANNOUNCE_AFTER_FOCUS_MS = 500;
+
 export function VersionHistory({
   source,
   what,
@@ -57,8 +60,8 @@ export function VersionHistory({
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
-  // Shown once the dialog has closed and focus is back on the History button: set together with
-  // the close, NVDA spoke the focus change and never the message (the NVDA pass, D67).
+  // Shown a moment after the dialog has closed: NVDA cancels speech when focus moves, so a message
+  // set together with the close, or on its close event, was never spoken (the NVDA pass, D67).
   const pendingMessage = useRef<string | null>(null);
 
   useEffect(() => {
@@ -92,10 +95,9 @@ export function VersionHistory({
         aria-labelledby={titleId}
         onClose={() => {
           setOpen(false);
-          if (pendingMessage.current !== null) {
-            setMessage(pendingMessage.current);
-            pendingMessage.current = null;
-          }
+          const text = pendingMessage.current;
+          pendingMessage.current = null;
+          if (text !== null) window.setTimeout(() => setMessage(text), ANNOUNCE_AFTER_FOCUS_MS);
         }}
         className="kp-dialog m-auto w-[min(60rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-0 text-ink shadow-lift backdrop:bg-ink/40 backdrop:backdrop-blur-sm"
       >
